@@ -1,11 +1,13 @@
 'use client';
 
-import { useId, useMemo, useState, type CSSProperties } from "react";
+import { useMemo, useState } from "react";
 import type { Question } from "@/lib/types";
 import { ExpandableImage } from "./ExpandableImage";
+import { PartialCreditActions } from "./PartialCreditActions";
 import { QuestionModalActions } from "./QuestionModalActions";
 import { QuestionModalHeader } from "./QuestionModalHeader";
-import { getStandardAnswerCount, getStandardPoints } from "@/lib/standardScoring";
+import { getStandardAnswerCount, usesCustomScoring, type PartialCreditSelection } from "@/lib/standardScoring";
+import { useFitStandardText } from "@/hooks/useFitStandardText";
 
 type Props = {
   question: Question;
@@ -19,7 +21,7 @@ type Props = {
   showAnswer: boolean;
   onCorrect: () => void;
   onWrong: () => void;
-  onMarkAnswers: (correctCount: number) => void;
+  onMarkAnswers: (selection: PartialCreditSelection) => void;
   disableActions?: boolean;
 };
 
@@ -46,12 +48,9 @@ export function StandardModal({
   onMarkAnswers,
   disableActions,
 }: Props) {
-  const [marking, setMarking] = useState(() => getStandardAnswerCount(question) > 3 ? "0" : "");
-  const resultSelectId = useId();
+  const [imageSide, setImageSide] = useState<"question" | "answer">("answer");
+  const custom = usesCustomScoring(question);
   const answerCount = getStandardAnswerCount(question);
-  const parsedCount = marking === "" ? NaN : Number(marking);
-  const correctCount = Number.isInteger(parsedCount) && parsedCount >= 0 && parsedCount <= answerCount ? parsedCount : null;
-  const awardedPoints = correctCount === null ? 0 : getStandardPoints(question, correctCount);
   const frontImage = useMemo(() => question.imageData
     ? { src: question.imageData, alt: question.imageName || "Question image" }
     : null, [question.imageData, question.imageName]);
@@ -61,7 +60,9 @@ export function StandardModal({
   const teamName = answeringTeamName || currentTeamName;
   const teamColor = answeringTeamName ? answeringTeamColor : currentTeamColor;
   const teamEmoji = answeringTeamName ? answeringTeamEmoji : currentTeamEmoji;
-  const displayedImage = showAnswer ? (answerImage || frontImage) : frontImage;
+  const showingAnswerImage = showAnswer && !!answerImage && (imageSide === "answer" || !frontImage);
+  const displayedImage = showingAnswerImage ? answerImage : frontImage;
+  const copyRef = useFitStandardText(question.prompt, question.answer, showAnswer, !!displayedImage);
 
   return (
     <article className={`card round-stage round-standard question-modal-card standard-question-modal${showAnswer ? " answer-visible" : ""}`}>
@@ -77,7 +78,7 @@ export function StandardModal({
 
       <div className="question-modal-scroll standard-modal-scroll">
         <section className={`standard-fluid-stage${displayedImage ? " has-image" : ""}`}>
-          <div className="standard-fluid-copy">
+          <div className="standard-fluid-copy" ref={copyRef}>
             {!showAnswer ? (
               <>
               <span className="question-modal-eyebrow">Question</span>
@@ -85,10 +86,10 @@ export function StandardModal({
               </>
             ) : (
               <>
-              <div className="standard-answer-reveal">
+              {(!custom || question.answer?.trim()) && <div className="standard-answer-reveal">
                 <span className="question-modal-eyebrow">Answer</span>
                 <h1 className={getTextDensity(question.answer)}>{question.answer || "No answer provided."}</h1>
-              </div>
+              </div>}
               <div className="standard-answer-question">
                 <span>Original question</span>
                 <p className={getTextDensity(question.prompt)}>{question.prompt || "No clue entered yet."}</p>
@@ -96,57 +97,29 @@ export function StandardModal({
               </>
             )}
           </div>
-          {displayedImage && (
+          {displayedImage && <div className={`standard-image-panel${showAnswer && frontImage && answerImage ? " has-image-switch" : ""}`}>
+            {showAnswer && frontImage && answerImage && <button
+              className="standard-image-switch"
+              type="button"
+              aria-label={imageSide === "answer" ? "Show question image" : "Show answer image"}
+              onClick={() => setImageSide(side => side === "answer" ? "question" : "answer")}
+            >
+              <span aria-hidden>⇄</span> {imageSide === "answer" ? "Question image" : "Answer image"}
+            </button>}
             <ExpandableImage
+              key={displayedImage.src}
               src={displayedImage.src}
               alt={displayedImage.alt}
-              label={showAnswer && answerImage ? "Answer image" : "Question image"}
+              label={showingAnswerImage ? "Answer image" : "Question image"}
               presentation="fluid"
               className="standard-fluid-media"
             />
-          )}
+          </div>}
         </section>
       </div>
 
-      {showAnswer && answerCount > 1 ? (
-        <footer className="question-modal-actions standard-marking-actions">
-          <div className="standard-marking-summary">
-            {answerCount <= 3 && <span className="question-modal-eyebrow">Host marking</span>}
-            <strong>{answerCount > 3 ? `${question.points} pts` : "How many answers were correct?"}</strong>
-            <p>{answerCount > 3 ? `Split across ${answerCount} answers.` : `${question.points} pts split across ${answerCount} answers.`}</p>
-          </div>
-          <div className={`standard-marking-controls${answerCount > 3 ? " is-compact" : ""}`} style={{ "--standard-score-columns": Math.min(answerCount + 1, 4) } as CSSProperties}>
-            {answerCount <= 3 ? <div className="standard-marking-options" role="group" aria-label="Correct answers">
-              {Array.from({ length: answerCount + 1 }, (_, count) => (
-                <button key={count} type="button"
-                  className={`standard-marking-option${correctCount === count ? " selected" : ""}${count === 0 ? " is-zero" : ""}`}
-                  aria-label={`${count} of ${answerCount} correct · ${getStandardPoints(question, count)} pts`}
-                  aria-pressed={correctCount === count}
-                  disabled={disableActions}
-                  onClick={() => setMarking(String(count))}>
-                  <strong>{count} / {answerCount}</strong>
-                  <span>{getStandardPoints(question, count)} pts</span>
-                </button>
-              ))}
-            </div> : <div className="standard-marking-result-control">
-              <label className="question-modal-eyebrow" htmlFor={resultSelectId}>Correct answers</label>
-              <select className="input standard-marking-result" id={resultSelectId}
-                disabled={disableActions} value={marking} onChange={event => setMarking(event.target.value)}>
-                {Array.from({ length: answerCount + 1 }, (_, count) => (
-                  <option key={count} value={count}>
-                    {count === 0 ? "None correct" : count === answerCount ? `All ${count} correct` : `${count} correct`} · {getStandardPoints(question, count)} pts
-                  </option>
-                ))}
-              </select>
-            </div>}
-            <button className="button question-reveal-answer standard-marking-award" type="button"
-              disabled={disableActions || correctCount === null}
-              onClick={() => { if (correctCount !== null) onMarkAnswers(correctCount); }}>
-              <span>Apply &amp; continue</span>
-              <span className="standard-marking-award-points">{correctCount === null ? "—" : awardedPoints} pts</span>
-            </button>
-          </div>
-        </footer>
+      {showAnswer && (custom || answerCount > 1) ? (
+        <PartialCreditActions question={question} onApply={onMarkAnswers} disabled={disableActions} />
       ) : <QuestionModalActions
         revealed={showAnswer}
         onReveal={onRevealAnswer}

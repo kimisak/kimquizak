@@ -6,6 +6,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { YouTubeClipPreview } from "@/components/config/YouTubeClipPreview";
 import { ImageRevealFields } from "@/components/config/ImageRevealFields";
 import { getMcqEditorOptions, getMcqCorrectIndexes, MCQ_MIN_OPTIONS, MCQ_MAX_OPTIONS } from "@/lib/mcq";
+import { getConnectionsGrid } from "@/lib/connections";
 import { ConnectionsFields } from "@/components/config/ConnectionsFields";
 import { TriviaFields } from "@/components/config/TriviaFields";
 import { usePersistentState } from "@/hooks/usePersistentState";
@@ -24,6 +25,7 @@ import {
   type Question,
   type QuestionTypeDraft,
   type ScoreTransaction,
+  type ScoringAnswer,
   type Team,
 } from "@/lib/types";
 import { makeId } from "@/lib/defaultData";
@@ -48,7 +50,7 @@ import { StreetViewPicker } from "@/components/config/StreetViewPicker";
 import { GeoguesserSetupInfo } from "@/components/GeoguesserSetupInfo";
 import { StorageBackupPanel } from "@/components/StorageBackupPanel";
 import { getQuestionIssues, isQuestionReady } from "@/lib/questionValidation";
-import { getStandardAnswerCount, getStandardPoints, STANDARD_MAX_ANSWERS } from "@/lib/standardScoring";
+import { getStandardAnswerCount, getStandardPoints, STANDARD_MAX_ANSWERS, usesCustomScoring } from "@/lib/standardScoring";
 
 type FieldProps = {
   category: string;
@@ -307,6 +309,99 @@ function isCardEdgeTogglePoint(card: HTMLElement, x: number, y: number): boolean
     || bounds.bottom - y <= horizontalEdge;
 }
 
+function PartialCreditField({ points, standardAnswerCount, customScoring, onChange }: {
+  points: number;
+  standardAnswerCount?: number;
+  customScoring?: Question["customScoring"];
+  onChange: (patch: Partial<Question>) => void;
+}) {
+  const answerCount = getStandardAnswerCount({ standardAnswerCount });
+  const [answerCountInput, setAnswerCountInput] = useState(String(answerCount));
+  const answerCountId = React.useId();
+  const custom = usesCustomScoring({ customScoring });
+  const answers = Array.isArray(customScoring?.answers) ? customScoring.answers : [];
+  const assignedPoints = (item?: ScoringAnswer) => {
+    const value = item?.points ?? 0;
+    return Number.isFinite(value) ? Math.max(0, value) : 0;
+  };
+  const assigned = answers.reduce((sum, item) => sum + assignedPoints(item), 0);
+  const updateCustom = (nextAnswers: ScoringAnswer[]) => {
+    onChange({ customScoring: { answers: nextAnswers } });
+  };
+  const editScoringAnswer = (index: number, patch: Partial<ScoringAnswer>) => {
+    const current = answers[index];
+    updateCustom(answers.map((item, i) => i === index
+      ? { label: current?.label ?? "", points: current?.points ?? 0, ...patch }
+      : item));
+  };
+
+  React.useEffect(() => {
+    setAnswerCountInput(String(answerCount));
+  }, [answerCount]);
+
+  return (
+    <div className="standard-scoring-config">
+      <label className="custom-scoring-toggle">
+        <input type="checkbox" role="switch" checked={custom} onChange={event => {
+          if (event.target.checked) {
+            updateCustom(answers.length ? answers : [{ label: "", points }]);
+          } else {
+            onChange({ customScoring: { answers, enabled: false } });
+          }
+        }} />
+        <span className="custom-scoring-track" aria-hidden="true"><i /></span>
+        <span>Custom points</span>
+      </label>
+      {custom ? <>
+        <p>Answer points must add up to {points}. To move points between answers, reduce one first.</p>
+        {answers.map((item, index) => {
+          const description = `Answer ${index + 1}`;
+          const maxPoints = Math.max(0, Math.floor(points - (assigned - assignedPoints(item))));
+          return (
+            <div key={index} className="custom-scoring-row">
+              <input className="input" aria-label={description + " label"} placeholder={description}
+                value={typeof item?.label === "string" ? item.label : ""}
+                onChange={event => editScoringAnswer(index, { label: event.target.value })} />
+              <input className="input" type="number" min={0} max={maxPoints} step={1}
+                aria-label={description + " points"} placeholder="Points"
+                value={Number.isFinite(item?.points) && item?.points ? item.points : ""}
+                onChange={event => {
+                  const input = Math.trunc(event.target.valueAsNumber) || 0;
+                  editScoringAnswer(index, { points: Math.max(0, Math.min(maxPoints, input)) });
+                }} />
+              <button type="button" className="button ghost compact" aria-label={`Remove answer ${index + 1}`}
+                onClick={() => updateCustom(answers.filter((_, i) => i !== index))}>Remove</button>
+            </div>
+          );
+        })}
+        <button type="button" className="button secondary compact" disabled={answers.length >= STANDARD_MAX_ANSWERS}
+          onClick={() => updateCustom([...answers, { label: "", points: Math.max(0, points - assigned) }])}>Add scoring answer</button>
+        <p>{assigned} / {points} pts assigned</p>
+      </> : <>
+        <label className="label" htmlFor={answerCountId}>Answers that earn points</label>
+        <input className="input" id={answerCountId} type="number" inputMode="numeric" min={1} max={STANDARD_MAX_ANSWERS} step={1}
+          value={answerCountInput}
+          onChange={event => {
+            const value = event.target.value;
+            setAnswerCountInput(value);
+            const count = Number(value);
+            if (Number.isInteger(count) && count >= 1 && count <= STANDARD_MAX_ANSWERS) {
+              onChange({ standardAnswerCount: count });
+            }
+          }}
+          onBlur={() => {
+            const count = Math.max(1, Math.min(STANDARD_MAX_ANSWERS, Math.trunc(Number(answerCountInput)) || 1));
+            setAnswerCountInput(String(count));
+            if (count !== answerCount) onChange({ standardAnswerCount: count });
+          }} />
+        <p>{answerCount === 1
+          ? "Set a higher count to award partial points."
+          : `During play, choose how many answers were correct. 1 of ${answerCount} earns ${getStandardPoints({ points, standardAnswerCount }, 1)} pts; all answers earn ${points} pts.`}</p>
+      </>}
+    </div>
+  );
+}
+
 const BoobyFields = React.memo(function BoobyFields({
   category,
   points,
@@ -332,7 +427,7 @@ const BoobyFields = React.memo(function BoobyFields({
   return (
     <>
       <p style={{ margin: "0 0 14px", color: "var(--muted)", fontSize: "0.88rem", lineHeight: 1.45 }}>
-        The board shows {points} points. The team earns all {points} if they complete the challenge; otherwise they earn 0. The host decides the outcome after the reveal.
+        The host decides the outcome after the reveal. With multiple answers, each correct answer earns a share of the points.
       </p>
       <label className="label" htmlFor={`booby-message-${category}-${points}`}>Challenge instructions</label>
       <textarea
@@ -343,6 +438,8 @@ const BoobyFields = React.memo(function BoobyFields({
         placeholder="What should the team do to win the points?"
         style={{ width: "100%", minHeight: "110px", padding: "10px", borderRadius: "10px", border: "1px solid rgba(255,255,255,0.12)", background: "rgba(255,255,255,0.04)", color: "var(--foreground)", resize: "vertical" }}
       />
+      <PartialCreditField points={points} standardAnswerCount={q?.standardAnswerCount} customScoring={q?.customScoring}
+        onChange={patch => upsertQuestion(category, points, patch)} />
       <label className="label" style={{ display: "block", marginTop: "10px" }}>Picture (optional)</label>
       <label className="input" style={{ display: "inline-flex", alignItems: "center", width: "fit-content", padding: "0.6rem 0.8rem", cursor: "pointer" }}>
         <input
@@ -719,13 +816,6 @@ const StandardFields = React.memo(function StandardFields({
 }: FieldProps) {
   const [prompt, setPrompt] = useState(q?.prompt ?? "");
   const [answer, setAnswer] = useState(q?.answer ?? "");
-  const [answerCountInput, setAnswerCountInput] = useState(String(getStandardAnswerCount(q ?? {})));
-  const answerCountId = React.useId();
-
-  React.useEffect(() => {
-    setAnswerCountInput(String(getStandardAnswerCount({ standardAnswerCount: q?.standardAnswerCount })));
-  }, [q?.standardAnswerCount]);
-
   React.useEffect(() => {
     setPrompt(q?.prompt ?? "");
     setAnswer(q?.answer ?? "");
@@ -775,27 +865,8 @@ const StandardFields = React.memo(function StandardFields({
         }}
         placeholder="Write the expected answer"
       />
-      <div className="standard-scoring-config">
-        <label className="label" htmlFor={answerCountId}>Answers that earn points</label>
-        <input className="input" id={answerCountId} type="number" inputMode="numeric" min={1} max={STANDARD_MAX_ANSWERS} step={1}
-          value={answerCountInput}
-          onChange={event => {
-            const value = event.target.value;
-            setAnswerCountInput(value);
-            const count = Number(value);
-            if (Number.isInteger(count) && count >= 1 && count <= STANDARD_MAX_ANSWERS) {
-              upsertQuestion(category, points, { standardAnswerCount: count });
-            }
-          }}
-          onBlur={() => {
-            const count = Math.max(1, Math.min(STANDARD_MAX_ANSWERS, Math.trunc(Number(answerCountInput)) || 1));
-            setAnswerCountInput(String(count));
-            if (count !== getStandardAnswerCount(q ?? {})) upsertQuestion(category, points, { standardAnswerCount: count });
-          }} />
-        <p>{getStandardAnswerCount(q ?? {}) === 1
-          ? "Use split points for questions such as song and artist. Describe the required answers in your question."
-          : `On the answer page, choose how many answers were correct. 1 of ${getStandardAnswerCount(q ?? {})} earns ${getStandardPoints({ points, standardAnswerCount: q?.standardAnswerCount }, 1)} pts; all answers earn ${points} pts.`}</p>
-      </div>
+      <PartialCreditField points={points} standardAnswerCount={q?.standardAnswerCount} customScoring={q?.customScoring}
+        onChange={patch => upsertQuestion(category, points, patch)} />
       <label className="label" style={{ marginTop: "8px" }}>
         Image (optional)
       </label>
@@ -1945,12 +2016,22 @@ const TimelineFields = React.memo(function TimelineFields({
   );
 });
 
+const ACTIVE_CATEGORY_STORAGE_KEY = "kimquizak_question_editor_category_v1";
+const EDITOR_SECTIONS_STORAGE_KEY = "kimquizak_question_editor_sections_v1";
+
 export default function QuestionConfigPage() {
   const [settings, setSettings] = useSettings();
   const [questions, setQuestions, questionsHydrated] = usePersistentQuestions();
   const [newCategory, setNewCategory] = useState("");
   const [categoryNames, setCategoryNames] = useState<Record<string, string>>({});
-  const [activeCategory, setActiveCategory] = useState<string | null>(null);
+  const [savedCategory, setActiveCategory, categorySelectionHydrated] = usePersistentState<string | null>(
+    ACTIVE_CATEGORY_STORAGE_KEY,
+    null,
+  );
+  const [collapsedSections, setCollapsedSections] = usePersistentState(
+    EDITOR_SECTIONS_STORAGE_KEY,
+    { intro: false, config: false },
+  );
   const [dragging, setDragging] = useState<{ category: string; points: PointValue } | null>(null);
   const [dragOver, setDragOver] = useState<PointValue | null>(null);
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
@@ -1975,7 +2056,7 @@ export default function QuestionConfigPage() {
     SCORE_HISTORY_STORAGE_KEY,
     [],
   );
-  const { reset: resetTurnState } = useTurnState();
+  const { reset: resetTurnState, turnState, hydrated: turnStateHydrated } = useTurnState();
 
   const finaleMusicEnabled = settings.finaleMusicEnabled ?? DEFAULT_SETTINGS.finaleMusicEnabled;
   const finaleMusicUrl = settings.finaleMusicUrl ?? DEFAULT_SETTINGS.finaleMusicUrl;
@@ -2041,6 +2122,9 @@ export default function QuestionConfigPage() {
     const list = questionsHydrated && Array.isArray(questions) ? questions : [];
     return Array.from(new Set(list.map((q) => q.category)));
   }, [questions, questionsHydrated]);
+  const activeCategory = savedCategory !== null && categories.includes(savedCategory)
+    ? savedCategory
+    : categories[0] ?? null;
   const finalRowPoints = Math.max(0, ...questions.map((question) => question.points));
   const finalRowMissingCategories = categories.filter((category) =>
     !questions.some((question) => question.category === category && question.points === finalRowPoints),
@@ -2112,11 +2196,10 @@ export default function QuestionConfigPage() {
   }, [categories]);
 
   useEffect(() => {
-    setActiveCategory((prev) => {
-      if (prev && categories.includes(prev)) return prev;
-      return categories[0] ?? null;
-    });
-  }, [categories]);
+    if (questionsHydrated && categorySelectionHydrated && savedCategory !== activeCategory) {
+      setActiveCategory(activeCategory);
+    }
+  }, [questionsHydrated, categorySelectionHydrated, savedCategory, activeCategory, setActiveCategory]);
 
   useEffect(() => {
     const update = () => {
@@ -2369,7 +2452,7 @@ export default function QuestionConfigPage() {
       if (idx === -1) return categories[0] ?? null;
       const left = categories[idx - 1];
       const right = categories[idx + 1];
-      return right ?? left ?? categories[0] ?? null;
+      return right ?? left ?? null;
     });
   };
 
@@ -2406,6 +2489,7 @@ export default function QuestionConfigPage() {
           : q,
       ),
     );
+    if (activeCategory === oldName) setActiveCategory(newName);
   };
 
   const resetGameProgress = () => {
@@ -2476,30 +2560,44 @@ export default function QuestionConfigPage() {
 
   return (
     <main className="question-studio">
-      <div className="question-studio-header">
+      <div className={`question-studio-header${collapsedSections.intro ? " is-collapsed" : ""}`}>
         <div>
-          <span className="question-studio-kicker">Quiz studio</span>
+          {!collapsedSections.intro && <span className="question-studio-kicker">Quiz studio</span>}
           <h1>Build the board</h1>
-          <p>
-            Choose a category, then shape each clue from 100 to 500 points.
-          </p>
+          <div id="question-studio-intro" hidden={collapsedSections.intro}>
+            <p>Choose a category, then shape each clue from 100 to 500 points.</p>
+            <button className="button ghost compact question-studio-reset" onClick={resetGameProgress}>
+              Reset game progress
+            </button>
+          </div>
         </div>
-        <div className="question-studio-actions">
-          <button className="button ghost compact" onClick={resetGameProgress} style={{ cursor: "pointer" }}>
-            Reset game progress
-          </button>
-        </div>
+        <button type="button" className="button ghost compact question-section-toggle"
+          aria-expanded={!collapsedSections.intro} aria-controls="question-studio-intro"
+          aria-label={`${collapsedSections.intro ? "Expand" : "Collapse"} Build the board`}
+          onClick={() => setCollapsedSections(previous => ({ ...previous, intro: !previous.intro }))}>
+          {collapsedSections.intro ? "Expand" : "Collapse"}
+        </button>
       </div>
 
-      <section className="question-board-config" aria-labelledby="board-config-title">
+      <section className={`question-board-config${collapsedSections.config ? " is-collapsed" : ""}`} aria-labelledby="board-config-title">
         <div className="question-board-config-heading">
           <div>
-            <span className="question-studio-kicker">Show controls</span>
+            {!collapsedSections.config && <span className="question-studio-kicker">Show controls</span>}
             <h2 id="board-config-title">Board config</h2>
+            {!collapsedSections.config && <p>Set what the audience sees at the opening and hears at the finale.</p>}
           </div>
-          <p>Set what the audience sees at the opening and hears at the finale.</p>
+          <button type="button" className="button ghost compact question-section-toggle"
+            aria-expanded={!collapsedSections.config} aria-controls="question-board-config-body"
+            aria-label={`${collapsedSections.config ? "Expand" : "Collapse"} Board config`}
+            onClick={() => {
+              setCollapsedSections(previous => ({ ...previous, config: !previous.config }));
+              setShowFinaleMusicPreview(false);
+            }}>
+            {collapsedSections.config ? "Expand" : "Collapse"}
+          </button>
         </div>
 
+        <div id="question-board-config-body" className="question-board-config-body" hidden={collapsedSections.config}>
         <div className="question-board-config-grid">
           <label className="question-board-reveal-setting" htmlFor="question-hide-category-headers">
             <input
@@ -2759,6 +2857,7 @@ export default function QuestionConfigPage() {
             </div>
           )}
         </div>
+        </div>
       </section>
 
       <section className="question-content-divider" aria-labelledby="question-content-title">
@@ -2792,7 +2891,7 @@ export default function QuestionConfigPage() {
         </button>
       </div>
 
-      {categories.length > 0 && (
+      {categorySelectionHydrated && categories.length > 0 && (
         <nav className="question-category-tabs" aria-label="Question categories">
           {categories.map((cat) => {
             const isActive = activeCategory === cat;
@@ -2810,6 +2909,7 @@ export default function QuestionConfigPage() {
                 <button
                   className="question-category-tab-select"
                   type="button"
+                  aria-pressed={isActive}
                   onClick={() => setActiveCategory(cat)}
                 >
                   {label || cat}
@@ -2865,7 +2965,7 @@ export default function QuestionConfigPage() {
       )}
 
       <div className="question-category-list">
-        {(activeCategory ? categories.filter((c) => c === activeCategory) : categories).map((category) => {
+        {(categorySelectionHydrated && activeCategory !== null ? [activeCategory] : []).map((category) => {
           const categoryQuestions = questions.filter((question) => question.category === category)
             .sort((first, second) => first.points - second.points);
           const categoryPoints = categoryQuestions.map((question) => question.points);
@@ -2921,7 +3021,8 @@ export default function QuestionConfigPage() {
                 const isExpanded = expandedQuestions.has(questionKey);
                 const questionType = (q?.type ?? "standard") as QuestionType;
                 const typeMeta = QUESTION_TYPE_META[questionType];
-                const summary = questionType === "connections" ? `${q?.connectionsGroups?.length ?? 0} connections · 16 tiles` : questionType === "trivia" ? `${q?.triviaItems?.length ?? 0} questions · ${q?.triviaMode === "single" ? "one team" : "all teams"}` : questionType === "timeline"
+                const grid = getConnectionsGrid(q?.connectionsGrid);
+                const summary = questionType === "connections" ? `${grid.columns} × ${grid.rows} · ${grid.columns * grid.rows} tiles` : questionType === "trivia" ? `${q?.triviaItems?.length ?? 0} questions · ${q?.triviaMode === "single" ? "one team" : "all teams"}` : questionType === "timeline"
                   ? `${q?.timelineEvents?.length ?? 0} timeline events`
                   : questionType === "lyrics"
                     ? `${q?.lyricsSegments?.filter((line) => line.trim()).length ?? 0} reveal lines`
@@ -3154,7 +3255,9 @@ export default function QuestionConfigPage() {
                         onChange={patch => upsertQuestion(category, points, patch)}
                         onImage={file => handleImageChange(category, points, file)} />
                     )}
-                    {questionType === "connections" && q && <ConnectionsFields question={q} onChange={patch => upsertQuestion(category, points, patch)} />}
+                    {questionType === "connections" && q && <ConnectionsFields question={q}
+                      gridLocked={!turnStateHydrated || q.answered || turnState.connectionsProgress?.[q.id]?.started === true}
+                      onChange={patch => upsertQuestion(category, points, patch)} />}
                     {questionType === "trivia" && q && <TriviaFields question={q} onChange={patch => upsertQuestion(category, points, patch)} />}
                     {questionType === "standard" && (
                       <StandardFields

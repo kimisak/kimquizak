@@ -108,7 +108,7 @@ const demo = require('../default_questions.json');
     await pick(['Piano','Flute','Drums','Rain']); await submit().click();
     assert.equal((await progress()).teamId, demo.teams[1].id);
     assert.equal((await progress()).mistakes, 1);
-    assert.equal(await modal.locator('.connections-hint').textContent(), 'Three are correct');
+    assert.equal(await modal.locator('.connections-hint').textContent(), 'One away!');
     const selectedWords = () => modal.locator('.connections-tile[aria-pressed="true"]').allTextContents();
     assert.deepEqual((await selectedWords()).sort(), ['Piano','Flute','Drums','Rain'].sort(), 'Wrong submission keeps all four tiles selected across rollover');
     assert(await submit().isDisabled(), 'An unchanged wrong combination cannot be submitted again');

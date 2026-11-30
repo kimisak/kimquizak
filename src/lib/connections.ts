@@ -1,8 +1,23 @@
-import type { ConnectionsGroup, ConnectionsProgress, Question } from "@/lib/types";
+import type { ConnectionsGrid, ConnectionsGroup, ConnectionsProgress, Question } from "@/lib/types";
 
 export const CONNECTIONS_GUESS_SECONDS = 120;
 export const CONNECTIONS_MISTAKE_LIMIT = 4;
-export const connectionsRequired = (question: Question) => question.connectionsRequired ?? 4;
+export const CONNECTIONS_GRIDS = {
+  "3x3": { columns: 3, rows: 3 },
+  "3x4": { columns: 3, rows: 4 },
+  "4x4": { columns: 4, rows: 4 },
+} satisfies Record<ConnectionsGrid, { columns: number; rows: number }>;
+
+export function getConnectionsGrid(grid?: ConnectionsGrid) {
+  return grid === "3x3" || grid === "3x4" ? CONNECTIONS_GRIDS[grid] : CONNECTIONS_GRIDS["4x4"];
+}
+
+export const connectionsRequired = (question: Question) =>
+  question.connectionsRequired ?? getConnectionsGrid(question.connectionsGrid).rows;
+
+export const CONNECTIONS_NEAR_MISS = "One away!";
+export const isConnectionsNearMiss = (feedback?: string) =>
+  feedback === CONNECTIONS_NEAR_MISS || feedback === "Three are correct";
 export const connectionsGuessSeconds = (question: Question) => question.connectionsGuessSeconds ?? CONNECTIONS_GUESS_SECONDS;
 export const connectionsMistakeLimit = (question: Question) => question.connectionsMistakeLimit ?? CONNECTIONS_MISTAKE_LIMIT;
 
@@ -32,24 +47,26 @@ function decodeConnectionText(raw: string): string | null {
   return text.slice(1, -1).replace(/""/g, '"').trim();
 }
 
-export function parseConnectionsText(text: string): { groups: ConnectionsGroup[]; issues: string[] } {
+export function parseConnectionsText(text: string, grid?: ConnectionsGrid): { groups: ConnectionsGroup[]; issues: string[] } {
+  const { columns, rows } = getConnectionsGrid(grid);
+  const example = Array.from({ length: columns }, (_, index) => `tile ${index + 1}`).join(", ");
   const groups: ConnectionsGroup[] = [];
   const issues: string[] = [];
   text.split(/\r?\n/).forEach((line, index) => {
     if (!line.trim()) return;
     const parts = splitConnectionText(line, ":", true);
-    if (parts.length !== 2) { issues.push(`Line ${index + 1}: use Connection: tile 1, tile 2, tile 3, tile 4`); return; }
+    if (parts.length !== 2) { issues.push(`Line ${index + 1}: use Connection: ${example}`); return; }
     const label = decodeConnectionText(parts[0]);
     const words = splitConnectionText(parts[1], ",").map(decodeConnectionText);
     const isFiller = label !== null && /^(filler|filler words|blindspor)$/i.test(label);
-    if (isFiller) { issues.push(`Line ${index + 1}: replace filler with named connections of four tiles`); return; }
-    if (!label || words.length !== 4 || words.some(word => !word)) {
-      issues.push(`Line ${index + 1}: add a connection name and exactly four non-empty tiles; close any quotation marks`);
+    if (isFiller) { issues.push(`Line ${index + 1}: replace filler with named connections of ${columns} tiles`); return; }
+    if (!label || words.length !== columns || words.some(word => !word)) {
+      issues.push(`Line ${index + 1}: add a connection name and exactly ${columns} non-empty tiles; close any quotation marks`);
       return;
     }
     groups.push({ label, words: words as string[] });
   });
-  if (groups.length !== 4) issues.push("Add four connections, with four tiles in each");
+  if (groups.length !== rows) issues.push(`Add ${rows} connections, with ${columns} tiles in each`);
   return { groups, issues };
 }
 
@@ -61,16 +78,17 @@ export function formatConnectionsText(groups: ConnectionsGroup[], filler: string
 }
 
 export function getConnectionsIssues(question: Question): string[] {
+  const { columns, rows } = getConnectionsGrid(question.connectionsGrid);
   const groups = question.connectionsGroups ?? [];
-  const issues = question.connectionsText !== undefined ? parseConnectionsText(question.connectionsText).issues : [];
-  if (groups.length !== 4 || groups.some(group => !group.label?.trim() || group.words?.length !== 4 || group.words.some(word => !word.trim()))) {
-    issues.push("Add four connections, each with a name and four tiles");
+  const issues = question.connectionsText !== undefined ? parseConnectionsText(question.connectionsText, question.connectionsGrid).issues : [];
+  if (groups.length !== rows || groups.some(group => !group.label?.trim() || group.words?.length !== columns || group.words.some(word => !word.trim()))) {
+    issues.push(`Add ${rows} connections, each with a name and ${columns} tiles`);
   }
-  if (question.connectionsFiller?.length) issues.push("Replace filler with named connections of four tiles");
+  if (question.connectionsFiller?.length) issues.push(`Replace filler with named connections of ${columns} tiles`);
   const required = connectionsRequired(question);
-  if (!Number.isInteger(required) || required < 1 || required > 4) issues.push("Choose 1–4 connections needed to finish");
+  if (!Number.isInteger(required) || required < 1 || required > rows) issues.push(`Choose 1–${rows} connections needed to finish`);
   const allWords = groups.flatMap(group => group.words ?? []);
-  if (allWords.length !== 16 || allWords.some(word => !word.trim())) issues.push("Use exactly 16 non-empty tiles");
+  if (allWords.length !== columns * rows || allWords.some(word => !word.trim())) issues.push(`Use exactly ${columns * rows} non-empty tiles`);
   const words = allWords.map(word => word.trim().normalize("NFC").toLocaleLowerCase());
   if (new Set(words).size !== words.length) issues.push("Every tile must be unique");
   const seconds = connectionsGuessSeconds(question);
@@ -81,8 +99,8 @@ export function getConnectionsIssues(question: Question): string[] {
 }
 
 // Keep solved tiles in place and guarantee a changed order when at least two remain.
-export function shuffleConnectionsOrder(order: number[], solved: number[] = [], random = Math.random): number[] {
-  const original = order.filter(tile => !solved.includes(Math.floor(tile / 4)));
+export function shuffleConnectionsOrder(order: number[], solved: number[] = [], random = Math.random, groupSize = 4): number[] {
+  const original = order.filter(tile => !solved.includes(Math.floor(tile / groupSize)));
   const shuffled = [...original];
   for (let i = shuffled.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1));
@@ -90,11 +108,12 @@ export function shuffleConnectionsOrder(order: number[], solved: number[] = [], 
   }
   if (shuffled.length > 1 && shuffled.every((tile, index) => tile === original[index])) shuffled.push(shuffled.shift()!);
   let next = 0;
-  return order.map(tile => solved.includes(Math.floor(tile / 4)) ? tile : shuffled[next++]);
+  return order.map(tile => solved.includes(Math.floor(tile / groupSize)) ? tile : shuffled[next++]);
 }
 
-export function createConnectionsProgress(teamId: string, random = Math.random): ConnectionsProgress {
-  const order = shuffleConnectionsOrder(Array.from({ length: 16 }, (_, index) => index), [], random);
+export function createConnectionsProgress(teamId: string, random = Math.random, grid?: ConnectionsGrid): ConnectionsProgress {
+  const { columns, rows } = getConnectionsGrid(grid);
+  const order = shuffleConnectionsOrder(Array.from({ length: columns * rows }, (_, index) => index), [], random, columns);
   return { order, solved: [], mistakes: 0, attempts: [], pointsByTeam: {}, teamId, started: false, deadline: null, finished: false };
 }
 
@@ -102,6 +121,7 @@ export type ConnectionsAction = { type: "start" | "timeout" | "end" | "shuffle" 
 
 export function advanceConnections(question: Question, previous: ConnectionsProgress, action: ConnectionsAction, teamOrder: string[], now: number, random = Math.random) {
   if (previous.finished || getConnectionsIssues(question).length || !teamOrder.includes(previous.teamId)) return null;
+  const { columns: groupSize, rows: groupCount } = getConnectionsGrid(question.connectionsGrid);
   const progress = { ...previous };
   const nextDeadline = () => connectionsGuessSeconds(question) > 0 ? now + connectionsGuessSeconds(question) * 1000 : null;
   let points = 0;
@@ -111,7 +131,7 @@ export function advanceConnections(question: Question, previous: ConnectionsProg
     progress.finishReason = "host";
   } else if (action.type === "start") {
     if (previous.started) return null;
-    progress.order = shuffleConnectionsOrder(previous.order, previous.solved, random);
+    progress.order = shuffleConnectionsOrder(previous.order, previous.solved, random, groupSize);
     progress.started = true;
     progress.deadline = nextDeadline();
   } else {
@@ -119,19 +139,18 @@ export function advanceConnections(question: Question, previous: ConnectionsProg
     const expired = previous.deadline !== null && now >= previous.deadline;
     if (action.type === "timeout" && !expired) return null;
     if (action.type === "shuffle" && !expired) {
-      progress.order = shuffleConnectionsOrder(previous.order, previous.solved, random);
+      progress.order = shuffleConnectionsOrder(previous.order, previous.solved, random, groupSize);
       return { progress, points: 0, correct: false, awardedTeamId: previous.teamId };
     }
     if (!expired && action.type === "guess") {
       const tiles = [...new Set(action.tiles)].sort((a, b) => a - b);
-      if (tiles.length !== 4 || tiles.some(tile => !Number.isInteger(tile) || tile < 0 || tile >= 16 || previous.solved.includes(Math.floor(tile / 4)))) return null;
+      if (tiles.length !== groupSize || tiles.some(tile => !Number.isInteger(tile) || tile < 0 || tile >= groupSize * groupCount || previous.solved.includes(Math.floor(tile / groupSize)))) return null;
       const key = tiles.join(",");
       if (previous.attempts.includes(key)) return null;
       progress.attempts = [...previous.attempts, key];
-      const group = Math.floor(tiles[0] / 4);
-      const groupCount = question.connectionsGroups!.length;
+      const group = Math.floor(tiles[0] / groupSize);
       const required = connectionsRequired(question);
-      correct = group < groupCount && tiles.every(tile => Math.floor(tile / 4) === group);
+      correct = group < groupCount && tiles.every(tile => Math.floor(tile / groupSize) === group);
       if (correct) {
         const total = Math.max(0, Math.round(question.points));
         points = Math.floor(total * (previous.solved.length + 1) / required) - Math.floor(total * previous.solved.length / required);
@@ -140,8 +159,8 @@ export function advanceConnections(question: Question, previous: ConnectionsProg
         progress.feedback = `Connection found! +${points} points. Keep playing.`;
         if (progress.solved.length >= required) { progress.finished = true; progress.finishReason = "solved"; }
       } else {
-        const oneAway = tiles.some(tile => Math.floor(tile / 4) < groupCount && tiles.filter(other => Math.floor(other / 4) === Math.floor(tile / 4)).length === 3);
-        progress.feedback = oneAway ? "Three are correct" : "Not a connection. That guess uses a mistake.";
+        const oneAway = tiles.some(tile => Math.floor(tile / groupSize) < groupCount && tiles.filter(other => Math.floor(other / groupSize) === Math.floor(tile / groupSize)).length === groupSize - 1);
+        progress.feedback = oneAway ? CONNECTIONS_NEAR_MISS : "Not a connection. That guess uses a mistake.";
       }
     } else {
       progress.feedback = "Time’s up! That uses a mistake.";

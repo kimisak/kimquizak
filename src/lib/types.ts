@@ -56,10 +56,12 @@ export type Question = {
   answerImageName?: string | null;
   type?: QuestionKind;
   typeDrafts?: Partial<Record<QuestionKind, QuestionTypeDraft>>;
-  standardAnswerCount?: number;
+  standardAnswerCount?: number; // Partial credit for Standard and Challenge.
+  customScoring?: { enabled?: boolean; answers: ScoringAnswer[] };
   imageRevealStyle?: ImageRevealStyle;
   triviaItems?: TriviaItem[];
   triviaMode?: "all" | "single";
+  connectionsGrid?: ConnectionsGrid;
   connectionsGroups?: ConnectionsGroup[];
   connectionsText?: string;
   connectionsRequired?: number;
@@ -170,6 +172,10 @@ export type ResolvedHostMessage = {
     physicsVersion?: number;
   }>;
 };
+
+export type ScoringAnswer = { label: string; points: number };
+
+export type ConnectionsGrid = "3x3" | "3x4" | "4x4";
 
 export type ConnectionsGroup = { label: string; words: string[] };
 export type ConnectionsProgress = {

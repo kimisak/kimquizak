@@ -4,7 +4,7 @@ import type { Question } from "@/lib/types";
 import { parseStreetViewSource } from "@/lib/geoguesser";
 import { extractYouTubeId } from "@/lib/youtube";
 import { getImageRevealAreas, getImageAreaPlayableIndexes } from "@/lib/imageReveal";
-import { STANDARD_MAX_ANSWERS } from "@/lib/standardScoring";
+import { getCustomScoringIssues, STANDARD_MAX_ANSWERS, usesCustomScoring } from "@/lib/standardScoring";
 
 function hasText(value: string | null | undefined): boolean {
   return Boolean(value?.trim());
@@ -13,6 +13,15 @@ function hasText(value: string | null | undefined): boolean {
 export function getQuestionIssues(question: Question): string[] {
   const type = question.type ?? "standard";
   const issues: string[] = [];
+
+  if (type === "standard" || type === "booby") {
+    if (usesCustomScoring(question)) {
+      issues.push(...getCustomScoringIssues(question));
+    } else if (question.standardAnswerCount !== undefined && (!Number.isInteger(question.standardAnswerCount)
+      || question.standardAnswerCount < 1 || question.standardAnswerCount > STANDARD_MAX_ANSWERS)) {
+      issues.push(`Choose between 1 and ${STANDARD_MAX_ANSWERS} answers for split scoring`);
+    }
+  }
 
   if (type === "connections") return getConnectionsIssues(question);
 
@@ -88,11 +97,8 @@ export function getQuestionIssues(question: Question): string[] {
   }
 
   if (!hasText(question.prompt) && !question.imageData) issues.push("Add a question or image");
-  if (!hasText(question.answer) && !question.answerImageData) issues.push("Add the answer");
-  if (type === "standard" && question.standardAnswerCount !== undefined
-    && (!Number.isInteger(question.standardAnswerCount) || question.standardAnswerCount < 1 || question.standardAnswerCount > STANDARD_MAX_ANSWERS)) {
-    issues.push(`Choose between 1 and ${STANDARD_MAX_ANSWERS} answers for split scoring`);
-  }
+  if (!hasText(question.answer) && !question.answerImageData
+    && (type !== "standard" || !usesCustomScoring(question))) issues.push("Add the answer");
   return issues;
 }
 

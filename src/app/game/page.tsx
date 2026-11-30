@@ -19,7 +19,7 @@ import {
   type JokerRound,
 } from "@/components/game/modals/JokerModal";
 import { ConnectionsModal } from "@/components/game/modals/ConnectionsModal";
-import { advanceConnections, createConnectionsProgress, type ConnectionsAction } from "@/lib/connections";
+import { advanceConnections, createConnectionsProgress, getConnectionsGrid, type ConnectionsAction } from "@/lib/connections";
 import type { ConnectionsProgress } from "@/lib/types";
 import { createMcqProgress, pickMcqOption, prepareMcqProgress } from "@/lib/mcq";
 import type { McqProgress } from "@/lib/types";
@@ -27,7 +27,7 @@ import { McqModal } from "@/components/game/modals/McqModal";
 import { TimelineModal } from "@/components/game/modals/TimelineModal";
 import { LyricsModal } from "@/components/game/modals/LyricsModal";
 import { StandardModal } from "@/components/game/modals/StandardModal";
-import { getStandardAnswerCount, getStandardPoints } from "@/lib/standardScoring";
+import { getPartialCreditAward, type PartialCreditSelection } from "@/lib/standardScoring";
 import { AudioModal } from "@/components/game/modals/AudioModal";
 import { BoobyModal } from "@/components/game/modals/BoobyModal";
 import { TurnOrderRail } from "@/components/game/TurnOrderRail";
@@ -484,7 +484,11 @@ export default function GameBoardPage() {
 
   const openQuestion = (question: Question) => {
     if (question.type === "connections") {
-      const progress = turnState.connectionsProgress?.[question.id] ?? createConnectionsProgress(getBoardTeamId());
+      const saved = turnState.connectionsProgress?.[question.id];
+      const { columns, rows } = getConnectionsGrid(question.connectionsGrid);
+      const progress = saved?.order.length === columns * rows
+        ? saved
+        : createConnectionsProgress(getBoardTeamId(), Math.random, question.connectionsGrid);
       connectionsProgressRef.current = progress;
       setTurnState(previous => ({ ...previous, connectionsProgress: { ...previous.connectionsProgress, [question.id]: progress } }));
     }
@@ -866,10 +870,12 @@ export default function GameBoardPage() {
     dismissQuestion(true);
   };
 
-  const markAnswered = (correct: boolean, stageResult?: { points: number; distanceKm: number | null }, standardCorrectCount?: number) => {
+  const markAnswered = (isCorrect: boolean, stageResult?: { points: number; distanceKm: number | null }, partialSelection?: PartialCreditSelection) => {
     if (!activeQuestion || activeQuestion.answered || markingQuestionRef.current === activeQuestion.id) return;
-    if (standardCorrectCount !== undefined && ((activeQuestion.type ?? "standard") !== "standard"
-      || !Number.isInteger(standardCorrectCount) || standardCorrectCount < 0 || standardCorrectCount > getStandardAnswerCount(activeQuestion))) return;
+    const questionType = activeQuestion.type ?? "standard";
+    const partialAward = partialSelection === undefined ? null : getPartialCreditAward(activeQuestion, partialSelection);
+    if (partialSelection !== undefined && ((questionType !== "standard" && questionType !== "booby") || !partialAward)) return;
+    const correct = partialAward ? partialAward.points > 0 : isCorrect;
     markingQuestionRef.current = activeQuestion.id;
     if (remainingQuestionCount === 1 && isQuestionReady(activeQuestion) && !activeQuestion.answered) {
       setFinaleRevealed(false);
@@ -911,13 +917,13 @@ export default function GameBoardPage() {
           )
         : activeQuestion.type === "imageReveal"
           ? turnState.imageRevealProgress?.[activeQuestion.id]?.points ?? basePoints
-          : standardCorrectCount !== undefined ? getStandardPoints(activeQuestion, standardCorrectCount) : basePoints;
+          : partialAward?.points ?? basePoints;
 
     if (teamIdToScore && correct && rewardPoints > 0) {
       applyScoreChange(
         teamIdToScore,
         rewardPoints,
-        `${activeQuestion.category} · ${activeQuestion.points} · ${standardCorrectCount !== undefined ? `${standardCorrectCount}/${getStandardAnswerCount(activeQuestion)} correct answers` : stageResult ? `Pin the Globe · ${stageResult.distanceKm === null ? "No pin" : `${stageResult.distanceKm.toFixed(1)} km away`}` : activeQuestion.type === "booby" ? "Challenge completed" : "Correct"}${activeQuestion.type === "audio" && rewardPoints < basePoints ? ` after replay (${rewardPoints} awarded)` : ""}`,
+        `${activeQuestion.category} · ${activeQuestion.points} · ${partialAward?.reason ?? (stageResult ? `Pin the Globe · ${stageResult.distanceKm === null ? "No pin" : `${stageResult.distanceKm.toFixed(1)} km away`}` : activeQuestion.type === "booby" ? "Challenge completed" : "Correct")}${activeQuestion.type === "audio" && rewardPoints < basePoints ? ` after replay (${rewardPoints} awarded)` : ""}`,
         activeQuestion.id,
       );
     }
@@ -1454,6 +1460,7 @@ export default function GameBoardPage() {
           onReveal={() => setShowAnswer(true)}
           onWon={() => markAnswered(true)}
           onLost={() => markAnswered(false)}
+          onMarkAnswers={selection => markAnswered(false, undefined, selection)}
           disableActions={!answeringTeam}
           teamName={answeringTeam?.name ?? currentTeam?.name}
           teamColor={answeringTeam ? answeringTeamColor : currentTeamColor}
@@ -1475,7 +1482,7 @@ export default function GameBoardPage() {
         showAnswer={showAnswer}
         onCorrect={() => markAnswered(true)}
         onWrong={() => markAnswered(false)}
-        onMarkAnswers={count => markAnswered(count > 0, undefined, count)}
+        onMarkAnswers={selection => markAnswered(false, undefined, selection)}
         disableActions={!answeringTeam}
       />
     );

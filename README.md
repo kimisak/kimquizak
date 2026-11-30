@@ -55,6 +55,23 @@ On the podium, drag a player into the Host Booth to join the host. Drag them out
 send them home; teammates make space as they leave and return. These interactions
 are visual and do not change team membership or scores.
 
+For Standard questions, press Enter in the Question or Answer textbox to format
+the text into separate lines. The game card preserves line breaks and blank lines,
+including the original question shown after revealing the answer.
+Text automatically shrinks to fit the card when needed, preserving line breaks
+without vertical scrolling. If both sides have an image, use the single image-switch
+button at the top right of the image area to change images while marking. The button
+names the image it will show and sits above the picture. Either image can be expanded.
+
+For partial scoring, the left half of the marking control cycles through the number
+of correct answers and its points, starting at zero and wrapping back to zero after
+full marks. The right half, **Apply & continue**, awards the selected score.
+
+For unequal points in Standard or Challenge, turn on **Custom points**. Name each
+scoring answer and assign points that add up to the tile value. During marking,
+check the answers that earned points and review the total before choosing
+**Apply & continue**.
+
 ## Question types
 
 | Type | How it plays |
@@ -67,9 +84,9 @@ are visual and do not change team membership or scores.
 | **Timeline** | Place events in chronological order around a configured starting event. The host decides whether misses pass to the next team. |
 | **Audio** | Identify a YouTube audio clip. Set the start time and clip length; an optional replay lowers the available points to the next lower board tier. |
 | **Trivia** | A sequence of questions for all teams or one selected team, followed by host review. Each participating team can earn up to the full tile value, based on its number of correct answers. |
-| **Challenge** | A host-authored task with an optional image and countdown or count-up timer. The host marks it completed for full points or not completed for zero. The timer does not award points automatically. |
+| **Challenge** | A host-authored task with an optional image and countdown or count-up timer. Set **Answers that earn points** to split the award across correct answers using the same scoring control as Standard. With one answer, the host marks the challenge completed or not completed. The timer does not award points automatically. |
 | **Joker high/low** | Guess higher or lower on configurable number columns. Correct and wrong guesses move the reward up or down a six-level ladder; finding the hidden Joker jumps to the top level. |
-| **Connections** | Find groups of four among 16 tiles. The host chooses a target of 1–4 solved groups, with points split across it. Wrong guesses can pass play to the next team. Defaults are 120 seconds per guess and four shared mistakes; both limits are configurable. [Rules and setup](docs/connections.md). |
+| **Connections** | Find related groups on a 3×3, 3×4, or 4×4 board. The host chooses how many groups finish the round. Points are split across that target. Wrong guesses can pass play to the next team, and a guess with one wrong tile shows a brief **One away!** hint. [Rules and setup](docs/connections.md). |
 
 ## Self-hosting guide
 

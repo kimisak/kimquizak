@@ -505,6 +505,37 @@ test('standard partial credit validates answer counts and preserves the full poi
   for (const invalid of [-1,1.5,4,NaN]) assert.equal(getStandardPoints({...question, standardAnswerCount:3}, invalid), 0);
 });
 
+test('Standard and Challenge award weighted answers within the tile value', () => {
+  const { getPartialCreditAward } = projectLoader()('@/lib/standardScoring');
+  const { getQuestionIssues } = projectLoader()('@/lib/questionValidation');
+  for (const type of ['standard','booby']) {
+    const customScoring = {
+      answers: [{ label:'Title', points:150 }, { label:'Artist', points:100 }, { label:'Decade', points:50 }],
+      bonus: { label:'Exact year', points:50 },
+    };
+    const question = { type, points:300, prompt:'Name the track', answer:'', customScoring };
+    assert.deepEqual(getQuestionIssues(question), []);
+    assert.equal(getPartialCreditAward(question, { answers:[0,1] }).points, 250);
+    assert.equal(getPartialCreditAward(question, { answers:[1,2] }).points, 150);
+    assert.equal(getPartialCreditAward(question, { answers:[], bonus:true }).points, 0);
+    assert.equal(getPartialCreditAward(question, { answers:[0,1,2], bonus:true }).points, 300);
+    assert.equal(getPartialCreditAward(question, { answers:[0,0] }), null);
+    assert.equal(getPartialCreditAward(question, { answers:[3] }), null);
+    assert.equal(getPartialCreditAward(question, 1), null);
+    const overBudget = { ...question, customScoring: { answers: [{ label:'Title', points:350 }] } };
+    assert(getQuestionIssues(overBudget).includes('Answer points exceed the 300-point tile value'));
+    assert.equal(getPartialCreditAward(overBudget, { answers:[0] }), null);
+    assert.equal(getPartialCreditAward({ ...question, customScoring:{ ...customScoring, enabled:false } }, 1).points, 300);
+    for (const invalid of [
+      { ...customScoring, answers:customScoring.answers.slice(0,2) },
+      { ...customScoring, answers:[null] },
+    ]) {
+      assert(getQuestionIssues({ ...question, customScoring:invalid }).length);
+      assert.equal(getPartialCreditAward({ ...question, customScoring:invalid }, { answers:[] }), null);
+    }
+  }
+});
+
 test('multiple choice accepts 2–12 complete options and validates the correct answer beyond D', () => {
   const { getQuestionIssues } = projectLoader()('@/lib/questionValidation');
   const base = { id: 'mcq', category: 'Test', points: 500, type: 'mcq', prompt: 'Choose one', answer: '' };
@@ -616,7 +647,7 @@ test('Connections splits the exact pool, retains turns, and rejects duplicate or
   assert.equal(state.pointsByTeam.a, 125);
   assert.equal(advanceConnections(q, state, { type:'guess', tiles:[3,2,1,0] }, order, 2100), null);
   state = advanceConnections(q, state, { type:'guess', tiles:[4,5,6,8] }, order, 3000).progress;
-  assert.equal(state.feedback, "Three are correct");
+  assert.equal(state.feedback, "One away!");
   assert.equal(state.teamId, 'b');
   assert.equal(state.mistakes, 1);
   assert.equal(advanceConnections(q, state, { type:'guess', tiles:[8,6,5,4] }, order, 4000), null);
@@ -667,6 +698,40 @@ test('Connections restores deadlines and progress, supports unlimited play, and 
   assert.equal(state.mistakes, 1);
   assert.equal(state.teamId, 'b');
   assert.equal(state.deadline, 620000, 'returning after expiry starts a fresh guess, not a reset of the expired turn');
+});
+
+test('Smaller Connections grids validate group size and hint when exactly one tile is wrong', () => {
+  const { advanceConnections, createConnectionsProgress, connectionsRequired, formatConnectionsText, getConnectionsIssues, parseConnectionsText } = projectLoader()('@/lib/connections');
+  for (const [grid, rows] of [['3x3', 3], ['3x4', 4]]) {
+    const groups = connectionsQuestion().connectionsGroups.slice(0, rows)
+      .map(group => ({ ...group, words: group.words.slice(0, 3) }));
+    const text = formatConnectionsText(groups);
+    const parsed = parseConnectionsText(text, grid);
+    assert.deepEqual(parsed, { groups, issues: [] });
+    const question = connectionsQuestion({ connectionsGrid: grid, connectionsGroups: groups, connectionsText: text, connectionsRequired: undefined });
+    assert.deepEqual(getConnectionsIssues(question), []);
+    assert.equal(connectionsRequired(question), rows);
+    assert(getConnectionsIssues({ ...question, connectionsRequired: rows + 1 }).length);
+    const act = (state, action) => advanceConnections(question, state, action, ['a', 'b'], 0)?.progress;
+    let state = act(createConnectionsProgress('a', Math.random, grid), { type: 'start' });
+    assert.equal(state.order.length, rows * 3);
+    assert.equal(act(state, { type: 'guess', tiles: [0, 1, 2, 3] }), undefined);
+    state = act(state, { type: 'guess', tiles: [0, 3, 6] });
+    assert.notEqual(state.feedback, 'One away!');
+    state = act(state, { type: 'guess', tiles: [0, 1, 3] });
+    assert.equal(state.feedback, 'One away!');
+    state = act(state, { type: 'guess', tiles: [0, 1, 2] });
+    const beforeShuffle = state.order;
+    state = act(state, { type: 'shuffle' });
+    beforeShuffle.forEach((tile, index) => {
+      if (tile < 3) assert.equal(state.order[index], tile);
+    });
+    for (let row = 1; row < rows; row++) {
+      state = act(state, { type: 'guess', tiles: [row * 3, row * 3 + 1, row * 3 + 2] });
+    }
+    assert.equal(state.finishReason, 'solved');
+    assert.equal(state.pointsByTeam.a, question.points);
+  }
 });
 
 test('Connections text parses four lines and preserves quoted punctuation and Unicode', () => {

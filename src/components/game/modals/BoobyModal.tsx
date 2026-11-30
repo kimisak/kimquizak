@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import type { Question } from "@/lib/types";
 import { ExpandableImage } from "./ExpandableImage";
 import { QuestionModalHeader } from "./QuestionModalHeader";
+import { PartialCreditActions } from "./PartialCreditActions";
+import { getStandardAnswerCount, usesCustomScoring, type PartialCreditSelection } from "@/lib/standardScoring";
 
 type Props = {
   question: Question;
@@ -11,6 +13,7 @@ type Props = {
   onReveal: () => void;
   onWon: () => void;
   onLost: () => void;
+  onMarkAnswers: (selection: PartialCreditSelection) => void;
   disableActions?: boolean;
   teamName?: string;
   teamColor?: string;
@@ -34,12 +37,14 @@ export function BoobyModal({
   onReveal,
   onWon,
   onLost,
+  onMarkAnswers,
   disableActions,
   teamName,
   teamColor,
   teamEmoji,
 }: Props) {
   const message = question.prompt.trim();
+  const hasPartialCredit = usesCustomScoring(question) || getStandardAnswerCount(question) > 1;
   const onRevealRef = useRef(onReveal);
   const duration = question.challengeTimerSeconds && question.challengeTimerSeconds > 0
     ? Math.max(5, Math.min(1800, Math.round(question.challengeTimerSeconds)))
@@ -148,7 +153,7 @@ export function BoobyModal({
             <div className="booby-reveal-copy">
               <span className="question-modal-eyebrow">Your challenge · {question.points} points at stake</span>
               <h1 className={getMessageDensity(message)}>{message}</h1>
-              <p>Complete the challenge to win the points.</p>
+              <p>{hasPartialCredit ? "Each correct answer earns a share of the points." : "Complete the challenge to win the points."}</p>
             </div>
             {question.imageData && (
               <ExpandableImage
@@ -162,7 +167,9 @@ export function BoobyModal({
           </div>
         )}
       </div>
-      {showMessage && (
+      {showMessage && (hasPartialCredit ? (
+        <PartialCreditActions question={question} onApply={onMarkAnswers} disabled={disableActions} />
+      ) : (
         <footer className="question-modal-actions booby-modal-actions">
           <span>Host decides the outcome</span>
           <div className="question-modal-score-actions">
@@ -174,7 +181,7 @@ export function BoobyModal({
             </button>
           </div>
         </footer>
-      )}
+      ))}
     </article>
   );
 }
