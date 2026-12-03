@@ -43,7 +43,7 @@ import {
 import { HostMessageRichText } from "@/components/game/HostMessageRichText";
 import { HostMessageOverlay } from "@/components/game/HostMessageOverlay";
 import { buildYouTubeEmbedUrl, getYouTubeStartSeconds } from "@/lib/youtube";
-import { getAudioReplayValue } from "@/lib/audioScoring";
+import { getAudioReplayMode, getAudioReplayValue } from "@/lib/audioScoring";
 import { extractEmbedUrl } from "@/lib/embed";
 import { DEFAULT_GEO_STAGE_BANDS_KM, getGeoExploreValue, getGeoStageBands, isGoogleMapsShortLink, parseStreetViewSource } from "@/lib/geoguesser";
 import { StreetViewPicker } from "@/components/config/StreetViewPicker";
@@ -1062,6 +1062,7 @@ const AudioFields = React.memo(function AudioFields({
     upsertQuestion(category, points, { audioStopSeconds: safe });
   };
   const validVideoUrl = buildYouTubeEmbedUrl(audioUrl, { startSeconds });
+  const replayMode = getAudioReplayMode(q);
   const replayValue = getAudioReplayValue(points, boardValues);
 
   return (
@@ -1182,21 +1183,21 @@ const AudioFields = React.memo(function AudioFields({
       <div style={{ color: "var(--muted)", marginTop: "6px", fontSize: "0.9rem" }}>
         YouTube timestamps are detected automatically. The first listen is always worth full points.
       </div>
-      <label className="label" style={{ display: "inline-flex", alignItems: "center", gap: "8px", marginTop: "10px", cursor: replayValue !== null ? "pointer" : "default" }}>
-        <input
-          type="checkbox"
-          checked={replayValue !== null && Boolean(q?.audioReplayEnabled)}
-          disabled={replayValue === null}
-          onChange={(event) => upsertQuestion(category, points, { audioReplayEnabled: event.target.checked })}
-          style={{ width: "16px", height: "16px", cursor: replayValue !== null ? "pointer" : "default" }}
-        />
-        Allow one replay
+      <label className="label" style={{ marginTop: "10px" }}>
+        Audio replay
+        <select className="input" value={replayMode} onChange={(event) => {
+          const value = event.target.value;
+          upsertQuestion(category, points, {
+            audioReplayMode: value === "free" || value === "reduced" ? value : "off",
+          });
+        }}>
+          <option value="off">No replay</option>
+          <option value="free">One free replay</option>
+          <option value="reduced" disabled={replayValue === null}>
+            {replayValue === null ? "Reduced points (no lower tier)" : `One replay at reduced points (${replayValue} pts)`}
+          </option>
+        </select>
       </label>
-      <div style={{ color: "var(--muted)", marginTop: "4px", fontSize: "0.82rem" }}>
-        {replayValue !== null
-          ? `If replayed, this ${points}-point question pays ${replayValue} points for a correct answer. No existing points are deducted.`
-          : "Replay is unavailable because the board has no lower point tier."}
-      </div>
     </>
   );
 });

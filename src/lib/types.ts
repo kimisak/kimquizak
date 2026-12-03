@@ -39,6 +39,7 @@ export type Team = {
 };
 
 export type QuestionKind = "standard" | "lyrics" | "geoguesser" | "joker" | "timeline" | "sort" | "mcq" | "audio" | "booby" | "imageReveal" | "trivia" | "connections";
+export type AudioReplayMode = "off" | "free" | "reduced";
 export type TriviaItem = { id: string; prompt: string; answer: string; imageData?: string | null; imageName?: string | null };
 export type ImageRevealStyle = "zoom" | "blur" | "noise" | "areas";
 export type ImageRevealProgress = { step: number; points: number; answerRevealed?: boolean; outcome?: "correct" | "skipped"; teamId?: string; revealedAreas?: number[]; areaChosenThisTurn?: boolean };
@@ -136,7 +137,8 @@ export type Question = {
   audioUrl?: string | null;
   audioStopSeconds?: number | null;
   audioStartSeconds?: number | null;
-  audioReplayEnabled?: boolean | null;
+  audioReplayMode?: AudioReplayMode;
+  audioReplayEnabled?: boolean | null; // Legacy reduced-points replay setting.
 };
 
 export type QuestionTypeDraft = Partial<Omit<

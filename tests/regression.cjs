@@ -610,7 +610,11 @@ test('final row, final category, and category bonus unlock only after their open
 });
 
 test('audio replay uses the next available tier and preserves the consumed payout', () => {
-  const { getAudioReplayValue, getAudioAvailablePoints } = projectLoader()('@/lib/audioScoring');
+  const { getAudioReplayMode, getAudioReplayValue, getAudioAvailablePoints } = projectLoader()('@/lib/audioScoring');
+  assert.equal(getAudioReplayMode(), 'off');
+  assert.equal(getAudioReplayMode({ audioReplayEnabled: true }), 'reduced');
+  assert.equal(getAudioReplayMode({ audioReplayEnabled: true, audioReplayMode: 'free' }), 'free');
+  assert.equal(getAudioReplayMode({ audioReplayEnabled: true, audioReplayMode: 'off' }), 'off');
   assert.equal(getAudioReplayValue(750, [100, 300, 750]), 300);
   assert.equal(getAudioReplayValue(100, [100, 300, 750]), null);
   assert.equal(getAudioAvailablePoints(750, 1, [100, 300, 750]), 750);

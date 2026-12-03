@@ -12,10 +12,12 @@ const demo = require('../default_questions.json');
       localStorage.setItem('kimquizak_settings_v1',JSON.stringify({...demo.settings,hostMessages:[],boardRevealRules:{},hideCategoryHeadersAtStart:false}));
       localStorage.setItem('kimquizak_teams_v1',JSON.stringify(demo.teams));
       localStorage.setItem('kimquizak_turn_state_v1',JSON.stringify({order:demo.teams.map(team=>team.id),boardIndex:0,lyricsIndex:0}));
+      const audio = demo.questions.find(question=>question.type==='audio');
       localStorage.setItem('kimquizak_questions_v1',JSON.stringify([
-        {...demo.questions.find(question=>question.type==='audio'),id:'audio-reopen',category:'AUDIO',points:300,
+        {...audio,id:'audio-reopen',category:'AUDIO',points:300,
           audioStartSeconds:42,audioReplayEnabled:true,answered:false},
-        {id:'spare',category:'AUDIO',points:100,type:'standard',prompt:'Spare',answer:'A',answered:false},
+        {...audio,id:'audio-free-replay',category:'AUDIO',points:100,
+          audioStartSeconds:12,audioReplayEnabled:false,answered:false},
       ]));
       window.audioPauses = 0;
       window.audioCreates = 0;
@@ -25,7 +27,9 @@ const demo = require('../default_questions.json');
       window.YT = {
         PlayerState:{PLAYING:1,ENDED:0,BUFFERING:3,PAUSED:2,CUED:5},
         Player:class {
-          constructor(_host,options) {
+          constructor(host,options) {
+            this.isAudioClue = Boolean(host.closest('.audio-player-host'));
+            if (!this.isAudioClue) return;
             window.audioCreates++;
             window.makeAudioReady = () => {
               this.cueVideoById = () => {};
@@ -38,11 +42,32 @@ const demo = require('../default_questions.json');
               options.events.onReady({target:this});
             };
           }
-          destroy() { window.audioDestroys++; }
+          destroy() { if (this.isAudioClue) window.audioDestroys++; }
         },
       };
     },demo);
-    await page.goto((process.env.QUIZ_TEST_URL || 'http://localhost:3017')+'/game');
+    const baseUrl = process.env.QUIZ_TEST_URL || 'http://localhost:3017';
+    await page.goto(baseUrl+'/config/questions');
+    const freeCard = page.locator('.question-card[data-question-points="100"]');
+    await freeCard.click();
+    const replayMode = freeCard.getByLabel('Audio replay');
+    assert.equal(await replayMode.inputValue(),'off');
+    assert.equal(await replayMode.locator('option[value="reduced"]').evaluate(option=>option.disabled),true);
+    await replayMode.selectOption({label:'One free replay'});
+    await page.waitForFunction(() => new Promise(resolve => {
+      const open = indexedDB.open('kimquizak-content', 1);
+      open.onerror = () => resolve(false);
+      open.onsuccess = () => {
+        const db = open.result;
+        const read = db.transaction('quiz').objectStore('quiz').get('questions');
+        read.onerror = () => { db.close(); resolve(false); };
+        read.onsuccess = () => {
+          resolve(read.result?.find(question => question.id === 'audio-free-replay')?.audioReplayMode === 'free');
+          db.close();
+        };
+      };
+    }));
+    await page.goto(baseUrl+'/game');
     const tile = page.getByRole('button',{name:'AUDIO, 300 points',exact:true});
     await tile.click();
     await page.waitForFunction(()=>window.audioCreates===1);
@@ -60,8 +85,8 @@ const demo = require('../default_questions.json');
     await page.waitForFunction(()=>window.audioDestroys===2);
     assert.deepEqual(errors,[],'A ready player still pauses on answer reveal');
 
-    const openReady = async (count) => {
-      await tile.click();
+    const openReady = async (count, target = tile) => {
+      await target.click();
       await page.waitForFunction(expected=>window.audioCreates===expected,count);
       await page.evaluate(()=>window.makeAudioReady());
     };
@@ -99,8 +124,24 @@ const demo = require('../default_questions.json');
       .audioReplayValues?.['audio-reopen'] === 100);
     await page.waitForFunction(()=>JSON.parse(localStorage.getItem('kimquizak_score_history_v1') ?? '[]')
       .some(entry=>entry.questionId==='audio-reopen' && entry.delta===100));
-    assert.deepEqual(await page.evaluate(()=>window.audioStarts),[42,42,42,42]);
+
+    await openReady(6,page.getByRole('button',{name:'AUDIO, 100 points',exact:true}));
+    await play.click();
+    await playing.waitFor();
+    await stop.click();
+    const freeReplay = page.getByRole('button',{name:/Replay for free/});
+    await freeReplay.click();
+    await playing.waitFor();
+    await stop.click();
+    await page.getByText('100 pts available',{exact:true}).waitFor();
+    assert.equal(await freeReplay.count(),0,'Only one replay is available while the card is open');
+    await page.getByRole('button',{name:'Reveal answer',exact:true}).click();
+    await page.getByRole('button',{name:'Correct',exact:true}).click();
+    await page.waitForFunction(()=>window.audioDestroys===6);
+    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('kimquizak_score_history_v1') ?? '[]')
+      .some(entry=>entry.questionId==='audio-free-replay' && entry.delta===100));
+    assert.deepEqual(await page.evaluate(()=>window.audioStarts),[42,42,42,42,12,12]);
     assert.deepEqual(errors,[]);
-    console.log('PASS: audio player cleanup, restart after closing, and the original replay reduction');
+    console.log('PASS: audio player cleanup, restart after closing, legacy reduced replay, and a free replay on the lowest tile');
   } finally { await browser.close(); }
 })().catch(error=>{console.error(error);process.exitCode=1;});
