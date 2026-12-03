@@ -2,6 +2,7 @@
 
 import { useRef, useState, type CSSProperties } from "react";
 import type { OrderingCard, OrderingSlot } from "@/lib/ordering";
+import { useFitTimelineTrack } from "@/hooks/useFitTimelineTrack";
 import { TeamPill } from "@/components/game/TeamPill";
 import { QuestionModalHeader } from "./QuestionModalHeader";
 
@@ -60,6 +61,7 @@ export function OrderingModal({
   const dragPreviewRef = useRef<HTMLDivElement | null>(null);
   const activeEvent = queue[0];
   const isSort = kind === "sort";
+  const trackViewportRef = useFitTimelineTrack(!isSort, anchor, placed);
   const showTeams = isSort || rotateInfo;
   const typeLabel = isSort ? "Sort" : "Timeline";
   const itemLabel = isSort ? "item" : "event";
@@ -129,7 +131,7 @@ export function OrderingModal({
   };
 
   return (
-    <article className={`card round-stage round-timeline question-modal-card timeline-question-modal${isSort ? " sort-question-modal" : ""} timeline-density-${timelineDensity} timeline-capacity-${timelineCapacity} timeline-stack-${timelineStack}${isDragging ? " is-dragging" : ""}`}>
+    <article className={`card round-stage round-timeline question-modal-card timeline-question-modal${isSort ? " sort-question-modal" : " timeline-viewport-fit"} timeline-density-${timelineDensity} timeline-capacity-${timelineCapacity} timeline-stack-${timelineStack}${isDragging ? " is-dragging" : ""}`}>
       <QuestionModalHeader
         category={category || ""}
         typeLabel={typeLabel}
@@ -191,8 +193,9 @@ export function OrderingModal({
               <i />
               <span>{isSort ? "Last" : "Later"}</span>
             </div>
-            <div className="timeline-track-scroll">
-              <div className={`timeline-track density-${timelineDensity}${groups.length === 1 ? " is-starting" : ""}`}>
+            <div className="timeline-track-scroll" ref={trackViewportRef}>
+              <div className={`timeline-track density-${timelineDensity}${groups.length === 1 ? " is-starting" : ""}`}
+                style={isSort ? undefined : { "--timeline-group-count": groups.length } as CSSProperties}>
                 {(queue.length > 0 || !isSort) && renderDropZone(0, "timeline-start")}
                 {groups.map((group) => {
                   const side = group.position === anchor.position ? "center" : group.position < anchor.position ? "left" : "right";
@@ -200,7 +203,8 @@ export function OrderingModal({
                   const nextIndex = group.startIndex + group.events.length;
 
                   return (
-                    <div className="timeline-track-step" key={group.position}>
+                    <div className="timeline-track-step" key={group.position}
+                      style={isSort ? undefined : { "--timeline-group-weight": Math.min(4, group.events.length) } as CSSProperties}>
                       <div
                         className={`timeline-year-card side-${side} status-${status}`}
                         onDragOver={isSort ? undefined : (event) => event.preventDefault()}

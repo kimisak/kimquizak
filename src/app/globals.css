@@ -1236,6 +1236,71 @@ select.input option { background: var(--cream); color: var(--cocoa); }
 .sort-question-modal .timeline-drop-zone:focus-visible { outline:2px solid var(--brass-light); outline-offset:2px; }
 .timeline-track.density-dense .timeline-year-event { padding-top:5px; font-size:clamp(.62rem,.64vw,.72rem); line-height:1.2; }
 .timeline-track.density-dense .timeline-year-event small { margin-top:3px; letter-spacing:.04em; }
+.timeline-viewport-fit .timeline-modal-scroll { overflow:auto; padding:0; }
+.timeline-viewport-fit .timeline-stage {
+  height:100%;
+  grid-template-rows:auto auto minmax(clamp(96px,20dvh,160px),1fr);
+  gap:clamp(6px,1.6dvh,19px);
+  padding:clamp(8px,2.3dvh,30px) clamp(8px,2.4vw,32px);
+}
+.timeline-viewport-fit .timeline-intro { gap:clamp(8px,2vw,28px); }
+.timeline-viewport-fit .timeline-intro-copy h1 {
+  max-width:34ch;
+  font-size:clamp(1.2rem,min(calc(2.8vw + .45rem),5.5dvh),3.15rem);
+}
+.timeline-viewport-fit .timeline-live-score-label { padding-block:clamp(4px,1.2dvh,11px); }
+.timeline-viewport-fit .timeline-track-scroll {
+  container-type:inline-size;
+  overflow:auto;
+  padding:clamp(4px,1.1dvh,12px) clamp(4px,1vw,16px);
+}
+.timeline-viewport-fit .timeline-track {
+  --timeline-scale:1;
+  --timeline-card-min:64px;
+  --timeline-slot:clamp(24px,calc(100cqw / (var(--timeline-group-count) * 5 + 2)),64px);
+  --timeline-gap:clamp(3px,calc(var(--timeline-slot) / 7),8px);
+  --timeline-card-space:calc((100cqw - var(--timeline-slot) - 4px) / var(--timeline-group-count) - var(--timeline-slot) - 2 * var(--timeline-gap));
+  min-width:calc(var(--timeline-group-count) * (var(--timeline-card-min) + var(--timeline-slot) + 2 * var(--timeline-gap)) + var(--timeline-slot) + 4px);
+  gap:var(--timeline-gap);
+  padding-block:calc(clamp(4px,1.4dvh,12px) * var(--timeline-scale));
+}
+.timeline-viewport-fit .timeline-track .timeline-track-step {
+  flex:var(--timeline-group-weight, 1) 1 0;
+  min-width:calc(var(--timeline-card-min) + var(--timeline-slot) + var(--timeline-gap));
+  max-width:min(100%,calc(180px + 170px * var(--timeline-group-weight, 1)),680px);
+  gap:var(--timeline-gap);
+}
+.timeline-viewport-fit .timeline-track .timeline-year-card {
+  width:auto;
+  min-width:var(--timeline-card-min);
+  max-width:none;
+  min-height:calc(clamp(72px,14dvh,126px) * var(--timeline-scale));
+  gap:calc(6px * var(--timeline-scale));
+  padding:calc(clamp(5px,1.4dvh,14px) * var(--timeline-scale)) clamp(4px,calc(var(--timeline-card-space) / 18),13px);
+}
+.timeline-viewport-fit .timeline-track .timeline-year {
+  font-size:max(.8rem,calc(clamp(.95rem,calc(var(--timeline-card-space) / 7),2.15rem) * var(--timeline-scale)));
+  overflow-wrap:anywhere;
+}
+.timeline-viewport-fit .timeline-track .timeline-date {
+  font-size:max(.75rem,calc(clamp(.85rem,calc(var(--timeline-card-space) / 8),1.5rem) * var(--timeline-scale)));
+}
+.timeline-viewport-fit .timeline-track .timeline-year-events { gap:calc(5px * var(--timeline-scale)); }
+.timeline-viewport-fit .timeline-track .timeline-year-event {
+  padding-top:calc(5px * var(--timeline-scale));
+  font-size:max(.6875rem,calc(clamp(.76rem,calc(var(--timeline-card-space) / 10),.98rem) * var(--timeline-scale)));
+  line-height:1.2;
+}
+.timeline-viewport-fit .timeline-track .timeline-year-event small { margin-top:calc(4px * var(--timeline-scale)); }
+.timeline-viewport-fit .timeline-track .timeline-drop-zone {
+  width:var(--timeline-slot);
+  min-width:var(--timeline-slot);
+  height:calc(clamp(48px,13dvh,118px) * var(--timeline-scale));
+}
+.timeline-viewport-fit .timeline-track .timeline-drop-zone > span {
+  width:clamp(17px,calc(var(--timeline-slot) - 7px),24px);
+}
+.timeline-viewport-fit .timeline-active-event > div { max-height:24dvh; overflow:auto; }
 .timeline-event-dock { display:flex; min-height:94px; align-items:center; padding:12px 20px; border-top:1px solid rgba(234,208,141,.25); background:linear-gradient(180deg,rgba(11,39,29,.98),#0a2119); box-shadow:0 -12px 26px rgba(3,12,9,.22); }
 .timeline-active-event { display:grid; width:100%; min-width:0; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:14px; padding:12px 16px 12px 12px; border:1px solid rgba(197,130,131,.55); border-bottom:4px solid #843442; border-radius:13px 13px 19px 13px; background:linear-gradient(135deg,rgba(103,36,48,.94),rgba(24,58,44,.96)); box-shadow:0 8px 18px rgba(0,0,0,.28),inset 0 1px rgba(255,255,255,.055); color:#fff8e8; cursor:grab; }
 .timeline-active-event:active { cursor:grabbing; }
