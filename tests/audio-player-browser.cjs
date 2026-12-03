@@ -53,7 +53,7 @@ const demo = require('../default_questions.json');
     const replayMode = freeCard.getByLabel('Audio replay');
     assert.equal(await replayMode.inputValue(),'off');
     assert.equal(await replayMode.locator('option[value="reduced"]').evaluate(option=>option.disabled),true);
-    await replayMode.selectOption({label:'One free replay'});
+    await replayMode.selectOption({label:'Replay without cost'});
     await page.waitForFunction(() => new Promise(resolve => {
       const open = indexedDB.open('kimquizak-content', 1);
       open.onerror = () => resolve(false);
@@ -111,6 +111,9 @@ const demo = require('../default_questions.json');
     assert.equal(await page.getByRole('button',{name:'Audio clip has been played',exact:true}).isDisabled(),true);
     await page.getByRole('button',{name:/Replay for 100 pts/}).click();
     await playing.waitFor();
+    await stop.click();
+    await page.getByText('100 pts available · 300 original',{exact:true}).waitFor();
+    assert.equal(await page.getByRole('button',{name:/Replay for 100 pts/}).count(),0,'Reduced replay is limited to one');
     await close(4);
 
     await openReady(5);
@@ -129,19 +132,20 @@ const demo = require('../default_questions.json');
     await play.click();
     await playing.waitFor();
     await stop.click();
-    const freeReplay = page.getByRole('button',{name:/Replay for free/});
-    await freeReplay.click();
-    await playing.waitFor();
-    await stop.click();
-    await page.getByText('100 pts available',{exact:true}).waitFor();
-    assert.equal(await freeReplay.count(),0,'Only one replay is available while the card is open');
+    const freeReplay = page.getByRole('button',{name:/Replay without cost/});
+    for (let attempt = 0; attempt < 3; attempt++) {
+      await freeReplay.click();
+      await playing.waitFor();
+      await stop.click();
+      await page.getByText('100 pts available',{exact:true}).waitFor();
+    }
     await page.getByRole('button',{name:'Reveal answer',exact:true}).click();
     await page.getByRole('button',{name:'Correct',exact:true}).click();
     await page.waitForFunction(()=>window.audioDestroys===6);
     await page.waitForFunction(()=>JSON.parse(localStorage.getItem('kimquizak_score_history_v1') ?? '[]')
       .some(entry=>entry.questionId==='audio-free-replay' && entry.delta===100));
-    assert.deepEqual(await page.evaluate(()=>window.audioStarts),[42,42,42,42,12,12]);
+    assert.deepEqual(await page.evaluate(()=>window.audioStarts),[42,42,42,42,12,12,12,12]);
     assert.deepEqual(errors,[]);
-    console.log('PASS: audio player cleanup, restart after closing, legacy reduced replay, and a free replay on the lowest tile');
+    console.log('PASS: audio player cleanup, restart after closing, one reduced replay, and unlimited free replays on the lowest tile');
   } finally { await browser.close(); }
 })().catch(error=>{console.error(error);process.exitCode=1;});

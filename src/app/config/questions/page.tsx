@@ -1192,12 +1192,17 @@ const AudioFields = React.memo(function AudioFields({
           });
         }}>
           <option value="off">No replay</option>
-          <option value="free">One free replay</option>
+          <option value="free">Replay without cost</option>
           <option value="reduced" disabled={replayValue === null}>
             {replayValue === null ? "Reduced points (no lower tier)" : `One replay at reduced points (${replayValue} pts)`}
           </option>
         </select>
       </label>
+      {replayMode === "free" && (
+        <p className="muted" style={{ margin: "4px 0", fontSize: ".85rem" }}>
+          Players can replay the clip as often as they like for the same point value.
+        </p>
+      )}
     </>
   );
 });

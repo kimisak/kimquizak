@@ -131,13 +131,14 @@ export function AudioModal({
   const availablePoints = getAudioAvailablePoints(question.points, recordedPlaybackCount, boardValues, lockedReplayValue);
   const replayValue = replayMode === "free" ? availablePoints : lockedReplayValue ?? getAudioReplayValue(question.points, boardValues);
   const replayEnabled = replayMode !== "off" && replayValue !== null && !question.answered;
-  const replayLabel = replayMode === "free" ? "Replay for free" : `Replay for ${replayValue} pts`;
+  const replayLabel = replayMode === "free" ? "Replay without cost" : `Replay for ${replayValue} pts`;
   const hasPlayed = listenCount > 0;
+  const canReplay = replayEnabled && hasPlayed && (replayMode === "free" || listenCount === 1);
 
   const startPlayback = (mode: "first" | "replay") => {
     if (!videoId || !playerRef.current || !playerReady || isLoading || isPlaying) return;
     if (mode === "first" && hasPlayed) return;
-    if (mode === "replay" && (!replayEnabled || listenCount !== 1)) return;
+    if (mode === "replay" && !canReplay) return;
     stopPlayback(true);
     setRemaining(stopAfter);
     setPlayerError("");
@@ -269,8 +270,9 @@ export function AudioModal({
     || (!embedUrl ? "No YouTube clip configured" : null)
     || (isPlaying ? `${remaining.toFixed(1)} seconds remaining` : null)
     || (isLoading ? lastAttemptMode === "replay" ? `Preparing replay · still worth ${availablePoints} pts` : "YouTube connected · timer waits for the first sound" : null)
+    || (canReplay ? `Clip complete · ${replayLabel.toLowerCase()} or answer now` : null)
     || (listenCount >= 2 ? `Replay used · ${availablePoints} pts available` : null)
-    || (hasPlayed ? replayEnabled ? `First listen complete · ${replayLabel.toLowerCase()} or answer now` : "Clip complete · reveal when the team has answered" : null)
+    || (hasPlayed ? "Clip complete · reveal when the team has answered" : null)
     || (playerReady ? "Clip loaded and ready" : "Preparing the clip in the background");
 
   return (
@@ -293,7 +295,7 @@ export function AudioModal({
               <h1 className={getTextDensity(question.prompt)}>{question.prompt || "What are you listening to?"}</h1>
               <p>{replayEnabled
                 ? replayMode === "free"
-                  ? "One replay is available at no point cost."
+                  ? "You can replay the clip as often as you like for the same point value."
                   : `One replay is available. A correct answer after replay is worth ${replayValue} points.`
                 : "The clip can be played once."} Its timer begins only when YouTube starts playing.</p>
             </div>
@@ -330,14 +332,14 @@ export function AudioModal({
                     {isLoading ? "···" : isPlaying ? "♫" : hasPlayed ? "✓" : "▶"}
                   </span>
                 </button>
-                <strong>{isLoading ? "Connecting" : isPlaying ? "Now playing" : listenCount >= 2 ? "Replay used" : hasPlayed ? "Played once" : "Play clip"}</strong>
+                <strong>{isLoading ? "Connecting" : isPlaying ? "Now playing" : listenCount >= 2 ? (canReplay ? "Ready to replay" : "Replay used") : hasPlayed ? "Played once" : "Play clip"}</strong>
                 <small>{statusCopy}</small>
               </div>
 
               <div className="audio-console-footer">
                 <span>{isPlaying ? `${remaining.toFixed(1)} / ${stopAfter.toFixed(1)} sec` : `${availablePoints} pts available${availablePoints < question.points ? ` · ${question.points} original` : ""}`}</span>
                 <div className="audio-console-controls">
-                  {replayEnabled && listenCount === 1 && (
+                  {canReplay && (
                     <button className="audio-replay-control" type="button" onClick={() => startPlayback("replay")} disabled={!playerReady || isLoading || isPlaying}>
                       ↻ {replayLabel}
                     </button>
