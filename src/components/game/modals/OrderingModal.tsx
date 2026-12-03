@@ -60,6 +60,7 @@ export function OrderingModal({
   const dragPreviewRef = useRef<HTMLDivElement | null>(null);
   const activeEvent = queue[0];
   const isSort = kind === "sort";
+  const showTeams = isSort || rotateInfo;
   const typeLabel = isSort ? "Sort" : "Timeline";
   const itemLabel = isSort ? "item" : "event";
   const combined = [anchor, ...placed].sort((a, b) => a.position - b.position);
@@ -88,7 +89,8 @@ export function OrderingModal({
   const timelineStack = largestStack > 4 ? "deep" : largestStack > 1 ? "stacked" : "single";
   const isComplete = !activeEvent;
   const distributedPoints = scoreResults.reduce((sum, result) => sum + result.points, 0);
-  const compactScores = scoreResults.length >= 4;
+  const compactScores = showTeams && scoreResults.length >= 4;
+  const scoreLabel = isComplete ? (showTeams ? "Final distribution" : "Final score") : `${typeLabel} score`;
   const hiddenAnswer = isSort ? "" : ` without revealing its ${isExactDate ? "date" : "year"}`;
   const missInstruction = rotateInfo
     ? `A missed card goes to the back of the deck${hiddenAnswer}. The next team takes the next card.`
@@ -132,7 +134,7 @@ export function OrderingModal({
         category={category || ""}
         typeLabel={typeLabel}
         points={points ?? 0}
-        teamName={isComplete ? undefined : currentTeamName}
+        teamName={showTeams && !isComplete ? currentTeamName : undefined}
         teamColor={currentTeamColor}
         teamEmoji={currentTeamEmoji}
         teamLabel="Placing now"
@@ -155,30 +157,32 @@ export function OrderingModal({
 
           <section className={`timeline-live-scores${isComplete ? " final" : ""}${compactScores ? " compact-teams" : ""}`} aria-label={`Current ${typeLabel} scores`}>
             <div className="timeline-live-score-label">
-              <small>{isComplete ? "Final distribution" : `${typeLabel} score`}</small>
+              <small>{scoreLabel}</small>
               <strong>{distributedPoints}<span>/{points ?? 0}</span></strong>
             </div>
-            <div className="timeline-live-score-teams">
-              {scoreResults.map((result) => {
-                const isAnswering = Boolean(activeEvent) && result.teamId === currentTeamId;
-                return (
-                <div
-                  className={`timeline-live-score${isAnswering ? " is-answering" : ""}`}
-                  key={result.teamId}
-                  style={{ "--timeline-team-color": result.teamColor } as CSSProperties}
-                  aria-current={isAnswering ? "true" : undefined}
-                  title={isAnswering ? `${result.teamName} · Answering now` : compactScores ? result.teamName : undefined}
-                >
-                  <TeamPill name={result.teamName} color={result.teamColor} emoji={result.teamEmoji || "⭐️"} />
-                  <small>
-                    {result.correctCount} correct
-                    {!compactScores && result.wrongCount > 0 ? ` · ${result.wrongCount} wrong` : ""}
-                  </small>
-                  <strong>{result.points}<span> pts</span></strong>
-                </div>
-                );
-              })}
-            </div>
+            {showTeams && (
+              <div className="timeline-live-score-teams">
+                {scoreResults.map((result) => {
+                  const isAnswering = !isComplete && result.teamId === currentTeamId;
+                  return (
+                    <div
+                      className={`timeline-live-score${isAnswering ? " is-answering" : ""}`}
+                      key={result.teamId}
+                      style={{ "--timeline-team-color": result.teamColor } as CSSProperties}
+                      aria-current={isAnswering ? "true" : undefined}
+                      title={isAnswering ? `${result.teamName} · Answering now` : compactScores ? result.teamName : undefined}
+                    >
+                      <TeamPill name={result.teamName} color={result.teamColor} emoji={result.teamEmoji || "⭐️"} />
+                      <small>
+                        {result.correctCount} correct
+                        {!compactScores && result.wrongCount > 0 ? ` · ${result.wrongCount} wrong` : ""}
+                      </small>
+                      <strong>{result.points}<span> pts</span></strong>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </section>
 
           <div className="timeline-board">
