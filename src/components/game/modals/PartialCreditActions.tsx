@@ -2,22 +2,24 @@
 
 import { useState } from "react";
 import type { Question } from "@/lib/types";
-import { getPartialCreditAward, getStandardAnswerCount, getStandardPoints, usesCustomScoring, type PartialCreditSelection } from "@/lib/standardScoring";
+import { getCustomAnswerPoints, getPartialCreditAward, getStandardAnswerCount, getStandardPoints, usesCustomScoring, type PartialCreditSelection } from "@/lib/standardScoring";
 
-export function PartialCreditActions({ question, onApply, disabled }: {
+export function PartialCreditActions({ question, availablePoints = question.points, onApply, disabled }: {
   question: Question;
+  availablePoints?: number;
   onApply: (selection: PartialCreditSelection) => void;
   disabled?: boolean;
 }) {
   const [correctCount, setCorrectCount] = useState(0);
   const [marked, setMarked] = useState<number[]>([]);
   const answerCount = getStandardAnswerCount(question);
-  const awardedPoints = getStandardPoints(question, correctCount);
+  const awardedPoints = getStandardPoints({ ...question, points: availablePoints }, correctCount);
 
   if (usesCustomScoring(question) && question.customScoring) {
     const scoring = question.customScoring;
     const selection = { answers: marked };
-    const award = getPartialCreditAward(question, selection);
+    const shares = getCustomAnswerPoints(question, availablePoints);
+    const award = getPartialCreditAward(question, selection, availablePoints);
     return (
       <footer className="question-modal-actions standard-marking-actions custom-marking-actions">
         <fieldset className="custom-marking-answers" disabled={disabled}>
@@ -29,7 +31,7 @@ export function PartialCreditActions({ question, onApply, disabled }: {
                   const checked = event.target.checked;
                   setMarked(previous => checked ? [...previous, index] : previous.filter(item => item !== index));
                 }} />
-                <span>{answer.label}</span><strong>{answer.points} pts</strong>
+                <span>{answer.label}</span><strong>{shares[index]} pts</strong>
               </label>
             ))}
           </div>
@@ -50,7 +52,7 @@ export function PartialCreditActions({ question, onApply, disabled }: {
           <span className="question-modal-eyebrow">Host marking</span>
           <strong>How many answers were correct?</strong>
         </div>
-        <p>{question.points} pts split across {answerCount} answers.</p>
+        <p>{availablePoints} pts split across {answerCount} answers.</p>
       </div>
       <div className="standard-marking-controls" role="group" aria-label="Select score and apply">
         <button className="standard-marking-cycle" type="button"

@@ -689,6 +689,27 @@ test('Standard and Challenge award weighted answers within the tile value', () =
   }
 });
 
+test('audio partial credit scales to the available replay value and validates the original weights', () => {
+  const load = projectLoader();
+  const { getPartialCreditAward } = load('@/lib/standardScoring');
+  const { getQuestionIssues } = load('@/lib/questionValidation');
+  const question = {
+    type:'audio', points:300, prompt:'Name the track', answer:'Song and artist',
+    audioUrl:'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+    customScoring:{answers:[{label:'Song title',points:200},{label:'Artist',points:100}]},
+  };
+  assert.deepEqual(getQuestionIssues(question), []);
+  assert.equal(getPartialCreditAward(question,{answers:[0]}).points,200);
+  assert.equal(getPartialCreditAward(question,{answers:[0]},100).points,67);
+  assert.equal(getPartialCreditAward(question,{answers:[1]},100).points,33);
+  assert.equal(getPartialCreditAward(question,{answers:[0,1]},100).points,100);
+  assert.equal(getPartialCreditAward(question,{answers:[0,1]},0).points,0);
+  assert.equal(getPartialCreditAward({ ...question,customScoring:undefined,standardAnswerCount:3 },2,100).points,66);
+  const overBudget = { ...question,customScoring:{answers:[{label:'Song title',points:301}]} };
+  assert(getQuestionIssues(overBudget).includes('Answer points exceed the 300-point tile value'));
+  assert.equal(getPartialCreditAward(overBudget,{answers:[0]},100),null);
+});
+
 test('multiple choice accepts 2–12 complete options and validates the correct answer beyond D', () => {
   const { getQuestionIssues } = projectLoader()('@/lib/questionValidation');
   const base = { id: 'mcq', category: 'Test', points: 500, type: 'mcq', prompt: 'Choose one', answer: '' };

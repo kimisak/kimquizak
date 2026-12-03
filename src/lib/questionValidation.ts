@@ -16,7 +16,7 @@ export function getQuestionIssues(question: Question): string[] {
   const type = question.type ?? "standard";
   const issues: string[] = [];
 
-  if (type === "standard" || type === "booby") {
+  if (type === "standard" || type === "booby" || type === "audio") {
     if (usesCustomScoring(question)) {
       issues.push(...getCustomScoringIssues(question));
     } else if (question.standardAnswerCount !== undefined && (!Number.isInteger(question.standardAnswerCount)

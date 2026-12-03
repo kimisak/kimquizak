@@ -54,6 +54,13 @@ const demo = require('../default_questions.json');
     assert.equal(await replayMode.inputValue(),'off');
     assert.equal(await replayMode.locator('option[value="reduced"]').evaluate(option=>option.disabled),true);
     await replayMode.selectOption({label:'Replay without cost'});
+    const customCard = page.locator('.question-card[data-question-points="300"]');
+    await customCard.click();
+    await customCard.getByRole('switch',{name:'Custom points'}).check();
+    await customCard.getByRole('textbox',{name:'Answer 1 label'}).fill('Song title');
+    await customCard.getByRole('spinbutton',{name:'Answer 1 points'}).fill('200');
+    await customCard.getByRole('button',{name:'Add scoring answer'}).click();
+    await customCard.getByRole('textbox',{name:'Answer 2 label'}).fill('Artist');
     await page.waitForFunction(() => new Promise(resolve => {
       const open = indexedDB.open('kimquizak-content', 1);
       open.onerror = () => resolve(false);
@@ -62,7 +69,11 @@ const demo = require('../default_questions.json');
         const read = db.transaction('quiz').objectStore('quiz').get('questions');
         read.onerror = () => { db.close(); resolve(false); };
         read.onsuccess = () => {
-          resolve(read.result?.find(question => question.id === 'audio-free-replay')?.audioReplayMode === 'free');
+          const questions = read.result ?? [];
+          const customAnswers = questions.find(question => question.id === 'audio-reopen')?.customScoring?.answers;
+          resolve(questions.find(question => question.id === 'audio-free-replay')?.audioReplayMode === 'free'
+            && customAnswers?.[0]?.points === 200
+            && customAnswers?.[1]?.points === 100 && customAnswers[1].label === 'Artist');
           db.close();
         };
       };
@@ -73,6 +84,8 @@ const demo = require('../default_questions.json');
     await page.waitForFunction(()=>window.audioCreates===1);
     await page.getByRole('button',{name:'Reveal answer',exact:true}).click();
     await page.waitForFunction(()=>document.querySelector('.audio-answer-stage'));
+    await page.getByRole('checkbox',{name:'Song title 200 pts'}).waitFor();
+    await page.getByRole('checkbox',{name:'Artist 100 pts'}).waitFor();
     await page.keyboard.press('Escape');
     await page.waitForFunction(()=>window.audioDestroys===1);
     assert.deepEqual(errors,[],'Revealing and closing an unready player must not call missing methods');
@@ -121,12 +134,15 @@ const demo = require('../default_questions.json');
     await play.click();
     await playing.waitFor();
     await page.getByRole('button',{name:'Reveal answer',exact:true}).click();
-    await page.getByRole('button',{name:'Correct',exact:true}).click();
+    await page.getByRole('checkbox',{name:'Song title 67 pts'}).check();
+    await page.getByRole('checkbox',{name:'Artist 33 pts'}).waitFor();
+    await page.locator('.custom-marking-total').filter({hasText:/^67 pts$/}).waitFor();
+    await page.getByRole('button',{name:'Apply & continue',exact:true}).click();
     await page.waitForFunction(()=>window.audioDestroys===5);
     await page.waitForFunction(()=>JSON.parse(localStorage.getItem('kimquizak_turn_state_v1') ?? '{}')
       .audioReplayValues?.['audio-reopen'] === 100);
     await page.waitForFunction(()=>JSON.parse(localStorage.getItem('kimquizak_score_history_v1') ?? '[]')
-      .some(entry=>entry.questionId==='audio-reopen' && entry.delta===100));
+      .some(entry=>entry.questionId==='audio-reopen' && entry.delta===67 && entry.reason.includes('1/2 correct answers')));
 
     await openReady(6,page.getByRole('button',{name:'AUDIO, 100 points',exact:true}));
     await play.click();
@@ -146,6 +162,6 @@ const demo = require('../default_questions.json');
       .some(entry=>entry.questionId==='audio-free-replay' && entry.delta===100));
     assert.deepEqual(await page.evaluate(()=>window.audioStarts),[42,42,42,42,12,12,12,12]);
     assert.deepEqual(errors,[]);
-    console.log('PASS: audio player cleanup, restart after closing, one reduced replay, and unlimited free replays on the lowest tile');
+    console.log('PASS: audio player cleanup, custom audio awards at full and reduced value, and unlimited free replay');
   } finally { await browser.close(); }
 })().catch(error=>{console.error(error);process.exitCode=1;});

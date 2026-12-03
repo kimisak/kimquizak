@@ -1203,6 +1203,8 @@ const AudioFields = React.memo(function AudioFields({
           Players can replay the clip as often as they like for the same point value.
         </p>
       )}
+      <PartialCreditField points={points} standardAnswerCount={q?.standardAnswerCount} customScoring={q?.customScoring}
+        onChange={patch => upsertQuestion(category, points, patch)} />
     </>
   );
 });

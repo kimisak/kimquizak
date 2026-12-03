@@ -3,10 +3,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { Question } from "@/lib/types";
 import { QuestionModalActions } from "./QuestionModalActions";
+import { PartialCreditActions } from "./PartialCreditActions";
 import { QuestionModalHeader } from "./QuestionModalHeader";
 import { buildYouTubeEmbedUrl, extractYouTubeId, getYouTubeStartSeconds } from "@/lib/youtube";
 import { loadYouTubePlayerApi, type YouTubePlayer } from "@/lib/youtubePlayer";
 import { getAudioAvailablePoints, getAudioReplayMode, getAudioReplayValue } from "@/lib/audioScoring";
+import { getStandardAnswerCount, usesCustomScoring, type PartialCreditSelection } from "@/lib/standardScoring";
 
 type Props = {
   question: Question;
@@ -21,6 +23,7 @@ type Props = {
   onRevealAnswer: () => void;
   onCorrect: () => void;
   onWrong: () => void;
+  onMarkAnswers: (selection: PartialCreditSelection) => void;
   disableActions?: boolean;
   recordedPlaybackCount: number;
   lockedReplayValue?: number;
@@ -50,6 +53,7 @@ export function AudioModal({
   onRevealAnswer,
   onCorrect,
   onWrong,
+  onMarkAnswers,
   disableActions,
   recordedPlaybackCount,
   lockedReplayValue,
@@ -133,6 +137,7 @@ export function AudioModal({
   const replayEnabled = replayMode !== "off" && replayValue !== null && !question.answered;
   const replayLabel = replayMode === "free" ? "Replay without cost" : `Replay for ${replayValue} pts`;
   const hasPlayed = listenCount > 0;
+  const partialCredit = usesCustomScoring(question) || getStandardAnswerCount(question) > 1;
   const canReplay = replayEnabled && hasPlayed && (replayMode === "free" || listenCount === 1);
 
   const startPlayback = (mode: "first" | "replay") => {
@@ -378,13 +383,16 @@ export function AudioModal({
         </div>
       </div>
 
-      <QuestionModalActions
+      {showAnswer && partialCredit ? (
+        <PartialCreditActions question={question} availablePoints={availablePoints}
+          onApply={onMarkAnswers} disabled={disableActions} />
+      ) : <QuestionModalActions
         revealed={showAnswer}
         onReveal={onRevealAnswer}
         onCorrect={onCorrect}
         onWrong={onWrong}
         disabled={disableActions}
-      />
+      />}
     </article>
   );
 }

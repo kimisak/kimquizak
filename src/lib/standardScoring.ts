@@ -34,18 +34,33 @@ export function getCustomScoringIssues(question: ScoredQuestion): string[] {
   return issues;
 }
 
-export function getPartialCreditAward(question: ScoredQuestion, selection: PartialCreditSelection) {
+export function getCustomAnswerPoints(question: ScoredQuestion, availablePoints = question.points): number[] {
+  let weight = 0;
+  let awarded = 0;
+  return (question.customScoring?.answers ?? []).map(answer => {
+    if (availablePoints === question.points) return answer.points;
+    weight += answer.points;
+    // Round the running total so the displayed shares add up to the available points.
+    const next = question.points > 0 ? Math.round(weight * availablePoints / question.points) : 0;
+    const share = next - awarded;
+    awarded = next;
+    return share;
+  });
+}
+
+export function getPartialCreditAward(question: ScoredQuestion, selection: PartialCreditSelection, availablePoints = question.points) {
   const scoring = question.customScoring;
   if (typeof selection === "number") {
     const count = getStandardAnswerCount(question);
     if (usesCustomScoring(question) || !Number.isInteger(selection) || selection < 0 || selection > count) return null;
-    return { points: getStandardPoints(question, selection), reason: `${selection}/${count} correct answers` };
+    return { points: getStandardPoints({ ...question, points: availablePoints }, selection), reason: `${selection}/${count} correct answers` };
   }
   if (!scoring || !usesCustomScoring(question) || getCustomScoringIssues(question).length) return null;
   const picked = new Set(selection.answers);
   if (picked.size !== selection.answers.length
     || [...picked].some(index => !Number.isInteger(index) || index < 0 || index >= scoring.answers.length)) return null;
-  const points = scoring.answers.reduce((total, answer, index) => picked.has(index) ? total + answer.points : total, 0);
+  const points = getCustomAnswerPoints(question, availablePoints)
+    .reduce((total, share, index) => picked.has(index) ? total + share : total, 0);
   return { points, reason: `${picked.size}/${scoring.answers.length} correct answers` };
 }
 

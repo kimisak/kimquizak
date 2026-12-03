@@ -872,8 +872,15 @@ export default function GameBoardPage() {
   const markAnswered = (isCorrect: boolean, stageResult?: { points: number; distanceKm: number | null }, partialSelection?: PartialCreditSelection) => {
     if (!activeQuestion || activeQuestion.answered || markingQuestionRef.current === activeQuestion.id) return;
     const questionType = activeQuestion.type ?? "standard";
-    const partialAward = partialSelection === undefined ? null : getPartialCreditAward(activeQuestion, partialSelection);
-    if (partialSelection !== undefined && ((questionType !== "standard" && questionType !== "booby") || !partialAward)) return;
+    const basePoints = activeQuestion.points ?? 0;
+    const audioPointLimit = questionType === "audio" ? getAudioAvailablePoints(
+      basePoints,
+      turnState.audioPlaybackCounts?.[activeQuestion.id] ?? 0,
+      questions.map((question) => question.points),
+      turnState.audioReplayValues?.[activeQuestion.id],
+    ) : basePoints;
+    const partialAward = partialSelection === undefined ? null : getPartialCreditAward(activeQuestion, partialSelection, audioPointLimit);
+    if (partialSelection !== undefined && ((questionType !== "standard" && questionType !== "booby" && questionType !== "audio") || !partialAward)) return;
     const correct = partialAward ? partialAward.points > 0 : isCorrect;
     markingQuestionRef.current = activeQuestion.id;
     if (remainingQuestionCount === 1 && isQuestionReady(activeQuestion) && !activeQuestion.answered) {
@@ -882,7 +889,6 @@ export default function GameBoardPage() {
       setFinaleDrumrollFinished(false);
       setFinalePodiumRevealCount(0);
     }
-    const basePoints = activeQuestion.points ?? 0;
     const teamIdToScore =
       activeQuestion.type === "lyrics"
         ? getLyricsTeamId()
@@ -907,22 +913,15 @@ export default function GameBoardPage() {
 
     const rewardPoints = activeQuestion.type === "geoguesser"
       ? stageResult ? Math.max(0, stageResult.points) : Math.max(0, geoPotential)
-      : activeQuestion.type === "audio"
-        ? getAudioAvailablePoints(
-            basePoints,
-            turnState.audioPlaybackCounts?.[activeQuestion.id] ?? 0,
-            questions.map((question) => question.points),
-            turnState.audioReplayValues?.[activeQuestion.id],
-          )
-        : activeQuestion.type === "imageReveal"
-          ? turnState.imageRevealProgress?.[activeQuestion.id]?.points ?? basePoints
-          : partialAward?.points ?? basePoints;
+      : activeQuestion.type === "imageReveal"
+        ? turnState.imageRevealProgress?.[activeQuestion.id]?.points ?? basePoints
+        : partialAward?.points ?? audioPointLimit;
 
     if (teamIdToScore && correct && rewardPoints > 0) {
       applyScoreChange(
         teamIdToScore,
         rewardPoints,
-        `${activeQuestion.category} · ${activeQuestion.points} · ${partialAward?.reason ?? (stageResult ? `Pin the Globe · ${stageResult.distanceKm === null ? "No pin" : `${stageResult.distanceKm.toFixed(1)} km away`}` : activeQuestion.type === "booby" ? "Challenge completed" : "Correct")}${activeQuestion.type === "audio" && rewardPoints < basePoints ? ` after replay (${rewardPoints} awarded)` : ""}`,
+        `${activeQuestion.category} · ${activeQuestion.points} · ${partialAward?.reason ?? (stageResult ? `Pin the Globe · ${stageResult.distanceKm === null ? "No pin" : `${stageResult.distanceKm.toFixed(1)} km away`}` : activeQuestion.type === "booby" ? "Challenge completed" : "Correct")}${audioPointLimit < basePoints ? ` after replay (${rewardPoints} awarded)` : ""}`,
         activeQuestion.id,
       );
     }
@@ -1408,6 +1407,7 @@ export default function GameBoardPage() {
           showAnswer={showAnswer}
           onCorrect={() => markAnswered(true)}
           onWrong={() => markAnswered(false)}
+          onMarkAnswers={selection => markAnswered(false, undefined, selection)}
           disableActions={!answeringTeam}
         />
       );
