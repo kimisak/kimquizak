@@ -81,12 +81,15 @@ check the answers that earned points and review the total before choosing
 | **Text grid** | One word or segment per line becomes one tile. Teams uncover the text to identify the answer. Red tiles pass the turn without reducing the question's value; the host can also pass after a wrong guess. An optional YouTube answer video accepts supported watch, share, or embed links. |
 | **Image reveal** | Reveal an image by zooming out, clearing blur, or selecting areas. The host configures reveal stages or areas and whether extra reveals cost points. |
 | **Geoguesser** | Start from a saved Street View location. Choose a fixed view with paid timed exploration, look-and-zoom without movement, free exploration, or a two-phase stage challenge: timed exploration followed by a timed map guess scored by distance. Street View can expand to full screen; stage exploration opens expanded automatically. Missing access or setup appears as a visible message. Requires host login and Google Maps setup. |
-| **Timeline** | Place events in chronological order around a configured starting event. The host decides whether misses pass to the next team. |
-| **Audio** | Identify a YouTube audio clip. Set the start time and clip length; an optional replay lowers the available points to the next lower board tier. |
+| **Timeline** | Place events in chronological order around a starting event. Enter exact dates as `YYYY-MM-DD` and display them in that format or in Norwegian (2. juli 2024 or 02.07.2024). Norwegian labels can omit the year when every date, including the starting date, shares it. Year-only rounds are also available. |
+| **Sort** | Write a prompt and list the items from first to last. Choose a starting item or let the game pick one at random. With **Add values and clues**, write each line as `Item \| Value \| Clue`. Players see the clue first, then the label and value when the card is placed. The other items share the tile’s points. |
+| **Audio** | Identify a YouTube audio clip. Set the start time and clip length. An optional replay lowers the available points to the next lower board tier. Reopen an unanswered card to play the clip from the start. Any replay reduction still applies. |
 | **Trivia** | A sequence of questions for all teams or one selected team, followed by host review. Each participating team can earn up to the full tile value, based on its number of correct answers. |
 | **Challenge** | A host-authored task with an optional image and countdown or count-up timer. Set **Answers that earn points** to split the award across correct answers using the same scoring control as Standard. With one answer, the host marks the challenge completed or not completed. The timer does not award points automatically. |
 | **Joker high/low** | Guess higher or lower on configurable number columns. Correct and wrong guesses move the reward up or down a six-level ladder; finding the hidden Joker jumps to the top level. |
 | **Connections** | Find related groups on a 3×3, 3×4, or 4×4 board. The host chooses how many groups finish the round. Points are split across that target. Wrong guesses can pass play to the next team, and a guess with one wrong tile shows a brief **One away!** hint. [Rules and setup](docs/connections.md). |
+
+In **Timeline** and **Sort**, missed cards go to the back of the deck when team rotation is on. With rotation off, the missed card is discarded, its share goes unawarded, and the same team continues.
 
 ## Self-hosting guide
 

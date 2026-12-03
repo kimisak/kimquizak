@@ -1109,7 +1109,7 @@ select.input option { background: var(--cream); color: var(--cocoa); }
 .game-modal-overlay.is-dismissible { cursor:pointer; }
 .game-modal-overlay.is-dismissible .game-modal-shell { cursor:default; }
 .game-modal-shell { position: relative !important; width: min(100%,980px) !important; height: min(820px,calc(100dvh - 24px)); max-height: calc(100dvh - 24px); margin-top: 0 !important; --muted: #cbbda7; --foreground: var(--cream); color: var(--cream); }
-.game-modal-shell.type-timeline, .game-modal-shell.type-geoguesser { width: min(96vw,1500px) !important; }
+.game-modal-shell.ordering-modal-shell, .game-modal-shell.type-geoguesser { width: min(96vw,1500px) !important; }
 .game-modal-shell > .round-stage.card { max-height: 100%; overflow-y: auto !important; }
 .game-modal-shell > .round-audio.card { height: 100%; min-height: 0 !important; overflow: hidden !important; }
 .game-modal-shell > .round-audio.card > .flip-inner { height: 100%; min-height: 0 !important; }
@@ -1117,9 +1117,9 @@ select.input option { background: var(--cream); color: var(--cocoa); }
 .game-modal-shell > .flip-inner { height: 100% !important; min-height: 0 !important; }
 .game-modal-shell > .flip-inner > div { min-height: 0; overflow: hidden; }
 .game-modal-shell > .flip-inner > div > .card { height: 100%; min-height: 0; overflow-y: auto !important; }
-.game-modal-shell:not(.type-timeline) .card, .game-modal-shell:not(.type-timeline) .flip-inner > div > .card { border: 1px solid rgba(234,208,141,.34) !important; border-radius: 20px !important; background: radial-gradient(circle at 50% 0,rgba(201,156,74,.1),transparent 24rem),var(--pine-deep) !important; box-shadow: 0 28px 65px rgba(0,0,0,.5) !important; color: var(--cream) !important; }
-.game-modal-shell:not(.type-timeline) [style*="color: var(--muted)"] { color: #cbbda7 !important; }
-.game-modal-shell:not(.type-timeline) .button { color: var(--cocoa) !important; }
+.game-modal-shell:not(.ordering-modal-shell) .card, .game-modal-shell:not(.ordering-modal-shell) .flip-inner > div > .card { border: 1px solid rgba(234,208,141,.34) !important; border-radius: 20px !important; background: radial-gradient(circle at 50% 0,rgba(201,156,74,.1),transparent 24rem),var(--pine-deep) !important; box-shadow: 0 28px 65px rgba(0,0,0,.5) !important; color: var(--cream) !important; }
+.game-modal-shell:not(.ordering-modal-shell) [style*="color: var(--muted)"] { color: #cbbda7 !important; }
+.game-modal-shell:not(.ordering-modal-shell) .button { color: var(--cocoa) !important; }
 .round-stage { --round-accent: var(--brass); }
 .round-standard { --round-accent: var(--brass); }
 .round-mcq { --round-accent: #c58283; }
@@ -1128,16 +1128,16 @@ select.input option { background: var(--cream); color: var(--cocoa); }
 .round-lyrics { --round-accent: #93b8ac; }
 .round-geo { --round-accent: var(--brass); }
 .round-joker { --round-accent: var(--cranberry-soft); }
-.game-modal-shell:not(.type-timeline) .round-stage.card, .game-modal-shell:not(.type-timeline) .round-stage .card { border-top: 5px solid var(--round-accent) !important; }
+.game-modal-shell:not(.ordering-modal-shell) .round-stage.card, .game-modal-shell:not(.ordering-modal-shell) .round-stage .card { border-top: 5px solid var(--round-accent) !important; }
 .round-stage h1, .round-stage h2, .round-stage [style*="font-size: 2rem"], .round-stage [style*="font-size: 2.2rem"] { font-family: var(--font-display) !important; letter-spacing: -.03em; }
 .round-timeline { width:100% !important; max-width:none !important; color:var(--cream) !important; }
-.game-modal-shell.type-timeline { width:min(calc(100vw - 24px),1650px) !important; }
-.game-modal-shell.type-timeline:has(.timeline-capacity-compact) { width:min(calc(100vw - 16px),2000px) !important; height:min(860px,calc(100dvh - 16px)); max-height:calc(100dvh - 16px); }
-.game-modal-shell.type-timeline:has(.timeline-capacity-dense) { width:min(calc(100vw - 8px),2600px) !important; height:min(900px,calc(100dvh - 12px)); max-height:calc(100dvh - 12px); }
-.game-modal-shell.type-timeline:has(.timeline-stack-stacked) { height:min(900px,calc(100dvh - 12px)); max-height:calc(100dvh - 12px); }
-.game-modal-shell.type-timeline:has(.timeline-stack-deep) { height:calc(100dvh - 8px); max-height:calc(100dvh - 8px); }
+.game-modal-shell.ordering-modal-shell { width:min(calc(100vw - 24px),1650px) !important; }
+.game-modal-shell.ordering-modal-shell:has(.timeline-capacity-compact) { width:min(calc(100vw - 16px),2000px) !important; height:min(860px,calc(100dvh - 16px)); max-height:calc(100dvh - 16px); }
+.game-modal-shell.ordering-modal-shell:has(.timeline-capacity-dense) { width:min(calc(100vw - 8px),2600px) !important; height:min(900px,calc(100dvh - 12px)); max-height:calc(100dvh - 12px); }
+.game-modal-shell.ordering-modal-shell:has(.timeline-stack-stacked) { height:min(900px,calc(100dvh - 12px)); max-height:calc(100dvh - 12px); }
+.game-modal-shell.ordering-modal-shell:has(.timeline-stack-deep) { height:calc(100dvh - 8px); max-height:calc(100dvh - 8px); }
 .game-modal-overlay:has(.timeline-capacity-dense) { padding:4px !important; }
-.game-modal-shell.type-timeline .game-modal-close { top:8px !important; right:8px !important; }
+.game-modal-shell.ordering-modal-shell .game-modal-close { top:8px !important; right:8px !important; }
 .timeline-question-modal { border:1px solid rgba(234,208,141,.34) !important; border-top:5px solid var(--brass-light) !important; border-radius:20px !important; background:radial-gradient(circle at 50% 0,rgba(201,156,74,.1),transparent 24rem),var(--pine-deep) !important; box-shadow:0 28px 65px rgba(0,0,0,.5) !important; }
 .timeline-question-modal .question-modal-header { padding-right:72px; }
 .timeline-modal-scroll { padding:0; overflow:hidden; }
@@ -1209,10 +1209,10 @@ select.input option { background: var(--cream); color: var(--cocoa); }
 .timeline-question-modal.is-dragging .timeline-drop-zone:not(.disabled) { border-color:rgba(234,208,141,.7); background-color:rgba(234,208,141,.09); color:var(--brass-light); box-shadow:0 0 0 2px rgba(234,208,141,.045); cursor:copy; }
 .timeline-question-modal.is-dragging .timeline-drop-zone:not(.disabled):hover { border-color:#fff1bd; background-color:rgba(234,208,141,.18); box-shadow:0 0 0 3px rgba(234,208,141,.12),0 0 20px rgba(234,208,141,.12); filter:brightness(1.12); }
 .timeline-question-modal.is-dragging .timeline-drop-zone:not(.disabled):hover > span { background:var(--brass-light); color:#173d2e; }
-.timeline-question-modal.is-dragging .timeline-year-card { outline:2px dashed rgba(234,208,141,.72); outline-offset:3px; box-shadow:0 11px 24px rgba(0,0,0,.3),inset 0 0 0 2px rgba(234,208,141,.2); cursor:copy; }
-.timeline-question-modal.is-dragging .timeline-year-card::after { content:"+"; position:absolute; z-index:3; top:-10px; right:-8px; display:grid; width:24px; aspect-ratio:1; place-items:center; border:1px solid #fff1bd; border-radius:50%; background:#173d2e; box-shadow:0 5px 12px rgba(0,0,0,.32); color:#fff1bd; font-family:var(--font-display); font-size:1rem; font-weight:950; line-height:1; pointer-events:none; }
-.timeline-question-modal.is-dragging .timeline-year-card:hover { outline-color:#fff8d7; outline-style:solid; box-shadow:0 11px 24px rgba(0,0,0,.3),inset 0 0 0 2px rgba(255,241,189,.72),0 0 24px rgba(234,208,141,.2); filter:brightness(1.12); }
-.timeline-question-modal.is-dragging .timeline-year-card:hover::after { background:var(--brass-light); color:#173d2e; }
+.timeline-question-modal.is-dragging:not(.sort-question-modal) .timeline-year-card { outline:2px dashed rgba(234,208,141,.72); outline-offset:3px; box-shadow:0 11px 24px rgba(0,0,0,.3),inset 0 0 0 2px rgba(234,208,141,.2); cursor:copy; }
+.timeline-question-modal.is-dragging:not(.sort-question-modal) .timeline-year-card::after { content:"+"; position:absolute; z-index:3; top:-10px; right:-8px; display:grid; width:24px; aspect-ratio:1; place-items:center; border:1px solid #fff1bd; border-radius:50%; background:#173d2e; box-shadow:0 5px 12px rgba(0,0,0,.32); color:#fff1bd; font-family:var(--font-display); font-size:1rem; font-weight:950; line-height:1; pointer-events:none; }
+.timeline-question-modal.is-dragging:not(.sort-question-modal) .timeline-year-card:hover { outline-color:#fff8d7; outline-style:solid; box-shadow:0 11px 24px rgba(0,0,0,.3),inset 0 0 0 2px rgba(255,241,189,.72),0 0 24px rgba(234,208,141,.2); filter:brightness(1.12); }
+.timeline-question-modal.is-dragging:not(.sort-question-modal) .timeline-year-card:hover::after { background:var(--brass-light); color:#173d2e; }
 .timeline-drop-zone.disabled { opacity:.38; }
 .timeline-track.density-compact, .timeline-track.density-dense { gap:5px; }
 .timeline-track.density-compact .timeline-track-step, .timeline-track.density-dense .timeline-track-step { gap:5px; }
@@ -1225,6 +1225,15 @@ select.input option { background: var(--cream); color: var(--cocoa); }
 .timeline-track.density-dense .timeline-drop-zone { width:24px; min-width:24px; height:96px; border-radius:8px; }
 .timeline-track.density-dense .timeline-year-card { min-height:108px; gap:5px; padding:9px 6px 8px; border-bottom-width:3px; border-radius:9px 9px 13px 9px; }
 .timeline-track.density-dense .timeline-year { font-size:clamp(1rem,1.15vw,1.25rem); }
+.timeline-track .timeline-year.timeline-date { font-size:clamp(.8rem,1.4vw,1.45rem); overflow-wrap:anywhere; }
+.sort-question-modal .timeline-track-scroll { overflow-x:auto; }
+.sort-question-modal .timeline-track { width:max-content; min-width:100%; }
+.sort-question-modal .timeline-year-card { min-width:112px; max-width:240px; }
+.sort-question-modal .timeline-year { overflow-wrap:anywhere; }
+.sort-starting-label { color:var(--brass-light); font-size:.75rem; letter-spacing:.08em; text-transform:uppercase; }
+.sort-question-modal .timeline-year-event { border-top:0; padding-top:0; font-size:clamp(.9rem,1.4vw,1.25rem); }
+.sort-question-modal .timeline-drop-zone:not(:disabled) { cursor:pointer; }
+.sort-question-modal .timeline-drop-zone:focus-visible { outline:2px solid var(--brass-light); outline-offset:2px; }
 .timeline-track.density-dense .timeline-year-event { padding-top:5px; font-size:clamp(.62rem,.64vw,.72rem); line-height:1.2; }
 .timeline-track.density-dense .timeline-year-event small { margin-top:3px; letter-spacing:.04em; }
 .timeline-event-dock { display:flex; min-height:94px; align-items:center; padding:12px 20px; border-top:1px solid rgba(234,208,141,.25); background:linear-gradient(180deg,rgba(11,39,29,.98),#0a2119); box-shadow:0 -12px 26px rgba(3,12,9,.22); }
@@ -1371,8 +1380,8 @@ select.input option { background: var(--cream); color: var(--cocoa); }
 .image-area-play-status { flex-direction:column; gap:3px; text-align:center; }
 .image-area-play-status > span { font-weight:700; }
 .image-area-play-status > small { color:#c0cbbb; font-size:.75rem; }
-.game-modal-shell:not(.type-timeline) .image-area-play-end.button { background:transparent; border-color:#6a806e; color:#d1d9ca !important; box-shadow:none; }
-.game-modal-shell:not(.type-timeline) .image-area-play-end.button:hover { background:#ffffff0b; border-color:#c0cbbb; }
+.game-modal-shell:not(.ordering-modal-shell) .image-area-play-end.button { background:transparent; border-color:#6a806e; color:#d1d9ca !important; box-shadow:none; }
+.game-modal-shell:not(.ordering-modal-shell) .image-area-play-end.button:hover { background:#ffffff0b; border-color:#c0cbbb; }
 .image-area-play-end:focus-visible { outline:3px solid #efd08a; outline-offset:3px; }
 .is-patch-editing svg { touch-action:none; user-select:none; }
 .is-patch-editing:hover .image-reveal-patch-target, .is-patch-editing:focus-within .image-reveal-patch-target { opacity:1; }
@@ -1571,8 +1580,8 @@ select.input option { background: var(--cream); color: var(--cocoa); }
 .question-reveal-answer { margin-left: auto; border-color: var(--brass) !important; background: linear-gradient(180deg,#fff8e8,#e8d5ad) !important; }
 .question-score-wrong { border: 1px solid rgba(220,139,147,.58) !important; background: rgba(122,36,49,.34) !important; color: #ffe8e8 !important; }
 .question-score-correct { border: 1px solid rgba(157,218,175,.62) !important; background: linear-gradient(180deg,#dff2df,#afd6b7) !important; color: #183628 !important; }
-.game-modal-shell:not(.type-timeline) .question-modal-actions .question-score-wrong { color: #fff4f2 !important; }
-.game-modal-shell:not(.type-timeline) .question-modal-actions .question-score-correct { color: #183628 !important; }
+.game-modal-shell:not(.ordering-modal-shell) .question-modal-actions .question-score-wrong { color: #fff4f2 !important; }
+.game-modal-shell:not(.ordering-modal-shell) .question-modal-actions .question-score-correct { color: #183628 !important; }
 .question-modal-score-actions > .button span { margin-right: 5px; font-size: 1.15em; }
 
 .game-modal-shell.type-booby:has(.booby-reveal-stage.has-image) { width:min(94vw,1320px) !important; }
@@ -1917,8 +1926,8 @@ select.input option { background: var(--cream); color: var(--cocoa); }
 .text-grid-empty { padding: 28px; border: 1px dashed rgba(234,208,141,.3); border-radius: 16px; color: #bdb19e; text-align: center; }
 .text-grid-reveal-all { border-color: rgba(234,208,141,.68) !important; background: linear-gradient(180deg,rgba(234,208,141,.2),rgba(201,156,74,.1)) !important; box-shadow: inset 0 1px rgba(255,255,255,.08),0 5px 12px rgba(0,0,0,.14) !important; color: #fff1d3 !important; }
 .text-grid-next-team { border-color: rgba(231,137,149,.7) !important; background: linear-gradient(180deg,#96384a,#6e1f2c) !important; box-shadow: inset 0 1px rgba(255,255,255,.12),0 6px 14px rgba(40,5,12,.26) !important; color: #fff4f2 !important; }
-.game-modal-shell:not(.type-timeline) .question-modal-actions .text-grid-reveal-all { color: #fff1d3 !important; }
-.game-modal-shell:not(.type-timeline) .question-modal-actions .text-grid-next-team { color: #fff4f2 !important; }
+.game-modal-shell:not(.ordering-modal-shell) .question-modal-actions .text-grid-reveal-all { color: #fff1d3 !important; }
+.game-modal-shell:not(.ordering-modal-shell) .question-modal-actions .text-grid-next-team { color: #fff4f2 !important; }
 .text-grid-answer-stage { display: grid; min-height: 100%; grid-template-columns: minmax(300px,.85fr) minmax(420px,1.15fr); align-content: center; gap: clamp(18px,2.5vw,32px); padding: clamp(24px,3.5vw,48px); background: radial-gradient(circle at 14% 18%,rgba(147,184,172,.13),transparent 25rem),linear-gradient(145deg,rgba(255,248,232,.055),rgba(3,17,12,.28)); }
 .text-grid-answer-stage:not(.has-video) { grid-template-columns: 1fr; }
 .text-grid-answer-copy { display: grid; min-width: 0; align-content: center; gap: 14px; }
@@ -1947,7 +1956,7 @@ select.input option { background: var(--cream); color: var(--cocoa); }
 @keyframes text-grid-video-wait { 50% { color: #fff1bd; box-shadow: 0 0 0 12px rgba(234,208,141,.025),0 0 26px rgba(234,208,141,.14); transform: scale(1.04); } }
 
 /* Viewport-led gameplay cards. Timeline retains its content-aware sizing. */
-.game-modal-overlay .game-modal-shell:not(.type-timeline) {
+.game-modal-overlay .game-modal-shell:not(.ordering-modal-shell) {
   width:var(--question-shell-width,min(94vw,1600px)) !important;
   max-width:100%;
   height:var(--question-shell-height,min(1200px,94dvh));
@@ -1961,8 +1970,8 @@ select.input option { background: var(--cream); color: var(--cocoa); }
 .game-modal-overlay .game-modal-shell.type-standard:has(.has-image) {
   --question-shell-width:min(94vw,1900px);
 }
-.game-modal-shell:not(.type-timeline) .game-modal-close { top:8px !important; right:8px !important; }
-.game-modal-shell:not(.type-timeline) .question-modal-header { padding-right:70px; }
+.game-modal-shell:not(.ordering-modal-shell) .game-modal-close { top:8px !important; right:8px !important; }
+.game-modal-shell:not(.ordering-modal-shell) .question-modal-header { padding-right:70px; }
 .game-modal-shell.type-trivia .trivia-modal { max-height:100%; }
 .game-modal-shell.type-geoguesser .geo-question-stage {
   padding:clamp(10px,1vw,18px);
@@ -1975,10 +1984,10 @@ select.input option { background: var(--cream); color: var(--cocoa); }
 .game-modal-shell.type-geoguesser .geo-question-intro h1 { max-height:12vh; overflow:auto; }
 .game-modal-shell.type-trivia .trivia-content h1 { max-width:32ch; }
 @media (max-width:700px), (max-height:720px) {
-  .game-modal-overlay .game-modal-shell:not(.type-timeline) { height:calc(100dvh - 16px); max-height:calc(100dvh - 16px); }
+  .game-modal-overlay .game-modal-shell:not(.ordering-modal-shell) { height:calc(100dvh - 16px); max-height:calc(100dvh - 16px); }
 }
 @media (max-width:700px) {
-  .game-modal-overlay .game-modal-shell:not(.type-timeline) { width:100% !important; }
+  .game-modal-overlay .game-modal-shell:not(.ordering-modal-shell) { width:100% !important; }
   .game-modal-shell.type-geoguesser .geo-answer-stage { grid-template-columns:minmax(0,1fr); }
 }
 
@@ -2507,7 +2516,7 @@ select.input option { background: var(--cream); color: var(--cocoa); }
   .scoreboard.compact .scoreboard-controls input { width: 100% !important; }
   .quiz-board { min-height: 470px; }
   .game-modal-overlay { padding-inline: 8px !important; }
-  .game-modal-shell:not(.type-timeline) .card, .game-modal-shell:not(.type-timeline) .flip-inner > div > .card { box-shadow: 0 16px 35px rgba(0,0,0,.45) !important; }
+  .game-modal-shell:not(.ordering-modal-shell) .card, .game-modal-shell:not(.ordering-modal-shell) .flip-inner > div > .card { box-shadow: 0 16px 35px rgba(0,0,0,.45) !important; }
   .game-modal-close { top: -8px !important; right: 0 !important; }
 }
 

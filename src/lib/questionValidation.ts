@@ -5,6 +5,8 @@ import { parseStreetViewSource } from "@/lib/geoguesser";
 import { extractYouTubeId } from "@/lib/youtube";
 import { getImageRevealAreas, getImageAreaPlayableIndexes } from "@/lib/imageReveal";
 import { getCustomScoringIssues, STANDARD_MAX_ANSWERS, usesCustomScoring } from "@/lib/standardScoring";
+import { getTimelineAnchor, getTimelineEvents, getTimelinePosition } from "@/lib/timeline";
+import { getSortCards } from "@/lib/ordering";
 
 function hasText(value: string | null | undefined): boolean {
   return Boolean(value?.trim());
@@ -52,11 +54,31 @@ export function getQuestionIssues(question: Question): string[] {
     return issues;
   }
 
+  if (type === "sort") {
+    const cards = getSortCards(question);
+    const normalize = (text: string) => text.normalize().toLowerCase().replace(/\s+/g, " ");
+    if (!hasText(question.prompt)) issues.push("Add a prompt that explains how to sort the items");
+    if (cards.length < 2) issues.push("Add at least two items to sort");
+    if (cards.some(({ revealedText }) => !revealedText)) issues.push("Give every item a label");
+    if (new Set(cards.map(({ revealedText }) => normalize(revealedText))).size !== cards.length) {
+      issues.push("Use a distinct label for each item");
+    } else if (new Set(cards.map(({ text }) => normalize(text))).size !== cards.length) {
+      issues.push("Use a distinct clue or label on each card");
+    }
+    return issues;
+  }
+
   if (type === "timeline") {
-    const events = question.timelineEvents ?? [];
+    const precision = question.timelinePrecision ?? "year";
+    const events = getTimelineEvents(question);
+    if (precision === "date" && getTimelinePosition(getTimelineAnchor(question), precision) === null) {
+      issues.push("Enter a valid center date in YYYY-MM-DD format");
+    }
     if (events.length < 2) issues.push("Add at least two timeline events");
-    if (events.some((event) => !hasText(event.text) || event.year == null)) {
-      issues.push("Every event needs a year and prompt");
+    if (events.some((event) => !hasText(event.text) || getTimelinePosition(event, precision) === null)) {
+      issues.push(precision === "date"
+        ? "Every event needs a valid date in YYYY-MM-DD format and a prompt"
+        : "Every event needs a year and prompt");
     }
     return issues;
   }

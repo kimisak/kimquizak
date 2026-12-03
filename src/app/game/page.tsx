@@ -24,7 +24,7 @@ import type { ConnectionsProgress } from "@/lib/types";
 import { createMcqProgress, pickMcqOption, prepareMcqProgress } from "@/lib/mcq";
 import type { McqProgress } from "@/lib/types";
 import { McqModal } from "@/components/game/modals/McqModal";
-import { TimelineModal } from "@/components/game/modals/TimelineModal";
+import { OrderingModal } from "@/components/game/modals/OrderingModal";
 import { LyricsModal } from "@/components/game/modals/LyricsModal";
 import { StandardModal } from "@/components/game/modals/StandardModal";
 import { getPartialCreditAward, type PartialCreditSelection } from "@/lib/standardScoring";
@@ -44,13 +44,15 @@ import {
   SCORE_HISTORY_STORAGE_KEY,
   TEAM_STORAGE_KEY,
 } from "@/lib/storage";
-import { type Question, type ScoreTransaction, type Team, type TimelineEvent } from "@/lib/types";
+import { type Question, type ScoreTransaction, type Team } from "@/lib/types";
 import { buildDefaultTeams, makeId } from "@/lib/defaultData";
 import { DEFAULT_SETTINGS } from "@/lib/settings";
 import { resolveHostMessageTemplate } from "@/lib/hostMessageTemplates";
 import { isQuestionReady } from "@/lib/questionValidation";
 import { getTeamAccent, reconcileTeamTheme } from "@/lib/teamPresentation";
 import { advanceTimelineQueue, allocateTimelinePoints, type TimelinePlacementOutcome } from "@/lib/timelineScoring";
+import { getTimelineRound } from "@/lib/timeline";
+import { getSortCards, isOrderingPlacementCorrect, type OrderingCard, type OrderingSlot } from "@/lib/ordering";
 import { getAudioAvailablePoints } from "@/lib/audioScoring";
 import { getImageRevealLevels, getImageRevealPoints, getImageAreaRewards, chooseImageArea, missImageArea, canGuessImageArea } from "@/lib/imageReveal";
 import { getFinaleRevealPlan } from "@/lib/finaleReveal";
@@ -62,10 +64,7 @@ import { getVisibleBoardQuestions } from "@/lib/boardReveal";
 import { changeJokerLevel, getJokerLevelPoints, JOKER_MAX_LEVEL } from "@/lib/jokerScoring";
 
 type ActiveQuestion = Question & { category: string };
-type PlacedTimelineEvent = TimelineEvent & {
-  status?: "correct" | "wrong";
-};
-type TimelineScoreResult = {
+type OrderingScoreResult = {
   teamId: string;
   teamName: string;
   teamColor: string;
@@ -127,15 +126,13 @@ export default function GameBoardPage() {
   const [jokerRound, setJokerRound] = useState<JokerRound | null>(null);
   const [jokerProgress, setJokerProgress] = useState<JokerProgress | null>(null);
   const [showJokerConfetti, setShowJokerConfetti] = useState(false);
-  const [timelineQueue, setTimelineQueue] = useState<Question["timelineEvents"]>([]);
-  const [timelinePlacedLeft, setTimelinePlacedLeft] = useState<PlacedTimelineEvent[]>([]);
-  const [timelinePlacedRight, setTimelinePlacedRight] = useState<PlacedTimelineEvent[]>([]);
-  const [timelineCenterYear, setTimelineCenterYear] = useState<number>(2000);
-  const [timelineTeamIndex, setTimelineTeamIndex] = useState(0);
-  const [timelineOutcomes, setTimelineOutcomes] = useState<TimelinePlacementOutcome[]>([]);
-  const [timelineScoreResults, setTimelineScoreResults] = useState<TimelineScoreResult[]>([]);
-  const [timelineNoWinner, setTimelineNoWinner] = useState(false);
-  const [timelinePotential, setTimelinePotential] = useState<number>(0);
+  const [orderingAnchor, setOrderingAnchor] = useState<OrderingCard | null>(null);
+  const [orderingQueue, setOrderingQueue] = useState<OrderingCard[]>([]);
+  const [orderingPlaced, setOrderingPlaced] = useState<OrderingCard[]>([]);
+  const [orderingItemCount, setOrderingItemCount] = useState(0);
+  const [orderingTeamIndex, setOrderingTeamIndex] = useState(0);
+  const [orderingOutcomes, setOrderingOutcomes] = useState<TimelinePlacementOutcome[]>([]);
+  const [orderingScoreResults, setOrderingScoreResults] = useState<OrderingScoreResult[]>([]);
   const [showFinalLeaderboard, setShowFinalLeaderboard] = useState(false);
   const [finalLeaderboardShown, setFinalLeaderboardShown] = useState(false);
   const [isFinalePreview, setIsFinalePreview] = useState(false);
@@ -456,30 +453,28 @@ export default function GameBoardPage() {
     startTurnOrder();
   };
 
-  const resetTimelineState = () => {
-    setTimelineQueue([]);
-    setTimelinePlacedLeft([]);
-    setTimelinePlacedRight([]);
-    setTimelineCenterYear(2000);
-    setTimelineTeamIndex(0);
-    setTimelineOutcomes([]);
-    setTimelineScoreResults([]);
-    setTimelineNoWinner(false);
-    setTimelinePotential(0);
+  const resetOrderingState = () => {
+    setOrderingAnchor(null);
+    setOrderingQueue([]);
+    setOrderingPlaced([]);
+    setOrderingItemCount(0);
+    setOrderingTeamIndex(0);
+    setOrderingOutcomes([]);
+    setOrderingScoreResults([]);
   };
 
-  const getActiveTimelineTeamId = () => {
+  const getActiveOrderingTeamId = () => {
     const orderList =
       turnOrder.length > 0 ? activeTurnOrder : teams.map((t) => t.id);
     if (!orderList.length) return "";
-    return orderList[timelineTeamIndex % orderList.length];
+    return orderList[orderingTeamIndex % orderList.length];
   };
 
-  const advanceTimelineTeam = () => {
+  const advanceOrderingTeam = () => {
     const orderList =
       turnOrder.length > 0 ? activeTurnOrder : teams.map((t) => t.id);
     if (!orderList.length) return;
-    setTimelineTeamIndex((idx) => (idx + 1) % orderList.length);
+    setOrderingTeamIndex((idx) => (idx + 1) % orderList.length);
   };
 
   const openQuestion = (question: Question) => {
@@ -506,7 +501,7 @@ export default function GameBoardPage() {
     questionTriggerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setJokerRound(null);
     setJokerProgress(null);
-    resetTimelineState();
+    resetOrderingState();
     let normalized = question;
     if (question.type === "lyrics") {
       const pattern = generateRedPattern(question.lyricsSegments?.length ?? 0);
@@ -565,18 +560,24 @@ export default function GameBoardPage() {
         chosenPositions: new Array(numbers.length).fill(null),
       });
     }
-    if (question.type === "timeline") {
-      const events = shuffle([...(question.timelineEvents ?? [])]);
-      setTimelineQueue(events);
-      setTimelinePlacedLeft([]);
-      setTimelinePlacedRight([]);
-      setTimelineCenterYear(question.timelineCenterYear ?? 2000);
-      setTimelineTeamIndex(0);
-      setTimelineOutcomes([]);
-      const timelineTeamOrder = activeTurnOrder.length > 0
+    if (question.type === "timeline" || question.type === "sort") {
+      if (question.type === "sort") {
+        const cards = shuffle(getSortCards(question));
+        const anchor = cards.find((card) => card.revealedText === question.sortStartingItem) ?? cards[0];
+        setOrderingAnchor(anchor ?? null);
+        const playableCards = cards.filter((card) => card !== anchor);
+        setOrderingQueue(playableCards);
+        setOrderingItemCount(playableCards.length);
+      } else {
+        const { anchor, cards } = getTimelineRound(question);
+        setOrderingAnchor(anchor);
+        setOrderingQueue(shuffle(cards));
+        setOrderingItemCount(cards.length);
+      }
+      const orderingTeamOrder = activeTurnOrder.length > 0
         ? activeTurnOrder
         : teams.map((team) => team.id);
-      setTimelineScoreResults(timelineTeamOrder.flatMap((teamId) => {
+      setOrderingScoreResults(orderingTeamOrder.flatMap((teamId) => {
         const team = teams.find((candidate) => candidate.id === teamId);
         if (!team) return [];
         return [{
@@ -589,8 +590,6 @@ export default function GameBoardPage() {
           points: 0,
         }];
       }));
-      setTimelineNoWinner(false);
-      setTimelinePotential(question.points ?? 0);
       const boardId =
         activeTurnOrder.length > 0
           ? activeTurnOrder[boardTurnIndex % activeTurnOrder.length]
@@ -649,7 +648,7 @@ export default function GameBoardPage() {
     setJokerRound(null);
     setJokerProgress(null);
     setShowJokerConfetti(false);
-    resetTimelineState();
+    resetOrderingState();
   };
   const closeModal = () => dismissQuestion();
 
@@ -1099,64 +1098,27 @@ export default function GameBoardPage() {
     }
   };
 
-  const handleTimelinePlace = (slot: { index: number; onYear?: number | null }) => {
-    if (!activeQuestion || activeQuestion.type !== "timeline") return;
-    const currentTeamId = getActiveTimelineTeamId();
-    const current = timelineQueue?.[0];
-    if (!current || current.year === null || current.year === undefined) {
-      return;
-    }
-    const rotateOnMiss = activeQuestion.timelineRotateOnMiss ?? true;
+  const handleOrderingPlace = (slot: OrderingSlot) => {
+    if (!activeQuestion || (activeQuestion.type !== "timeline" && activeQuestion.type !== "sort")) return;
+    if (markingQuestionRef.current === activeQuestion.id || !orderingAnchor) return;
+    const currentTeamId = getActiveOrderingTeamId();
+    const current = orderingQueue[0];
+    if (!current || !currentTeamId) return;
 
-    // Build combined sorted timeline including center pivot
-    const combined = [
-      ...(timelinePlacedLeft ?? []),
-      {
-        id: "__center",
-        year: timelineCenterYear,
-        text: "Center",
-        timelineText: activeQuestion.timelineCenterLabel ?? "Center year",
-      },
-      ...(timelinePlacedRight ?? []),
-    ].sort((a, b) => (a.year ?? 0) - (b.year ?? 0));
+    const positions = [orderingAnchor, ...orderingPlaced].map((card) => card.position).sort((a, b) => a - b);
+    const correct = isOrderingPlacementCorrect(positions, current.position, slot);
+    const rotateOnMiss = (activeQuestion.type === "sort"
+      ? activeQuestion.sortRotateOnMiss
+      : activeQuestion.timelineRotateOnMiss) ?? true;
+    const remaining = advanceTimelineQueue(orderingQueue, correct, rotateOnMiss);
+    if (correct) setOrderingPlaced((prev) => [...prev, current]);
 
-    // Calculate actual insertion index for the current event (first >=)
-    const candidateYear = current.year ?? 0;
-    let actualIndex = combined.findIndex((ev) => (ev.year ?? 0) >= candidateYear);
-    if (actualIndex === -1) actualIndex = combined.length;
-
-    const targetOnYear = slot.onYear ?? null;
-    const actualYearAtIndex = combined[actualIndex]?.year ?? null;
-
-    const correct =
-      targetOnYear !== null && targetOnYear !== undefined
-        ? candidateYear === targetOnYear
-        : slot.index === actualIndex && candidateYear !== actualYearAtIndex;
-
-    const remaining = advanceTimelineQueue(timelineQueue ?? [], correct);
-    const placedEvent: PlacedTimelineEvent = {
-      ...current,
-      status: "correct",
-    };
-
-    if (correct && candidateYear < (timelineCenterYear ?? 0)) {
-      setTimelinePlacedLeft((prev) =>
-        [...(prev ?? []), placedEvent].sort((a, b) => (a.year ?? 0) - (b.year ?? 0)),
-      );
-    } else if (correct) {
-      setTimelinePlacedRight((prev) =>
-        [...(prev ?? []), placedEvent].sort((a, b) => (a.year ?? 0) - (b.year ?? 0)),
-      );
-    }
-
-    const outcomesForSettlement = currentTeamId
-      ? [...timelineOutcomes, { teamId: currentTeamId, correct }]
-      : timelineOutcomes;
+    const outcomesForSettlement = [...orderingOutcomes, { teamId: currentTeamId, correct }];
     const teamOrderForSettlement =
       activeTurnOrder.length > 0 ? activeTurnOrder : teams.map((team) => team.id);
     const allocations = allocateTimelinePoints(
-      timelinePotential,
-      activeQuestion.timelineEvents?.length ?? 0,
+      activeQuestion.points,
+      orderingItemCount,
       outcomesForSettlement,
       teamOrderForSettlement,
     );
@@ -1173,8 +1135,8 @@ export default function GameBoardPage() {
         points: allocation.points,
       }];
     });
-    setTimelineOutcomes(outcomesForSettlement);
-    setTimelineScoreResults(results);
+    setOrderingOutcomes(outcomesForSettlement);
+    setOrderingScoreResults(results);
 
     if (correct) {
       playSuccessChime();
@@ -1182,18 +1144,18 @@ export default function GameBoardPage() {
       playDownbeat();
     }
 
-    setTimelineQueue(remaining);
+    setOrderingQueue(remaining);
     if (!correct && remaining.length > 0 && rotateOnMiss) {
-      advanceTimelineTeam();
+      advanceOrderingTeam();
     }
 
     if (remaining.length === 0) {
-      setTimelineNoWinner(results.length === 0);
+      markingQuestionRef.current = activeQuestion.id;
       results.forEach((result) => {
         applyScoreChange(
           result.teamId,
           result.points,
-          `${activeQuestion.category} · Timeline · ${result.correctCount} correct · ${result.wrongCount} wrong`,
+          `${activeQuestion.category} · ${activeQuestion.type === "sort" ? "Sort" : "Timeline"} · ${result.correctCount} correct · ${result.wrongCount} wrong`,
           activeQuestion.id,
         );
       });
@@ -1203,7 +1165,7 @@ export default function GameBoardPage() {
       if (activeTurnOrder.length > 0) {
         advanceBoard();
       }
-      // keep modal open so hosts can review the timeline; allow manual close
+      // Keep the modal open for review.
     }
   };
 
@@ -1323,32 +1285,31 @@ export default function GameBoardPage() {
         />
       );
     }
-    if (activeQuestion.type === "timeline") {
-      const timelineTeamId = getActiveTimelineTeamId();
-      const timelineTeam = teams.find((t) => t.id === timelineTeamId);
-      const timelineTeamEmoji = timelineTeam?.badgeEmoji || "⭐️";
+    if ((activeQuestion.type === "timeline" || activeQuestion.type === "sort") && orderingAnchor) {
+      const isSort = activeQuestion.type === "sort";
+      const orderingTeamId = getActiveOrderingTeamId();
+      const orderingTeam = teams.find((team) => team.id === orderingTeamId);
       return (
-        <TimelineModal
+        <OrderingModal
           category={modalQuestion.category}
-          centerYear={timelineCenterYear}
-          currentTeamId={timelineTeamId}
-          currentTeamName={timelineTeam?.name}
-          currentTeamColor={timelineTeam ? getTeamAccent(timelineTeam).base : "#c99c4a"}
-          currentTeamEmoji={timelineTeamEmoji}
-          queue={timelineQueue ?? []}
-          placedLeft={timelinePlacedLeft ?? []}
-          placedRight={timelinePlacedRight ?? []}
-          onPlace={handleTimelinePlace}
+          kind={activeQuestion.type}
+          anchor={orderingAnchor}
+          currentTeamId={orderingTeamId}
+          currentTeamName={orderingTeam?.name}
+          currentTeamColor={orderingTeam ? getTeamAccent(orderingTeam).base : "#c99c4a"}
+          currentTeamEmoji={orderingTeam?.badgeEmoji || "⭐️"}
+          queue={orderingQueue}
+          placed={orderingPlaced}
+          totalCount={orderingItemCount}
+          onPlace={handleOrderingPlace}
+          lastPlacementCorrect={orderingOutcomes.at(-1)?.correct}
           onClose={closeModal}
-          disableActions={!timelineTeamId}
-          scoreResults={timelineScoreResults}
+          disableActions={!orderingTeamId}
+          scoreResults={orderingScoreResults}
           points={activeQuestion.points}
-          rotateInfo={activeQuestion.timelineRotateOnMiss ?? true}
-          noWinner={timelineNoWinner}
-          title={activeQuestion.timelineTitle}
-          centerLabel={activeQuestion.timelineCenterLabel}
-          potentialScore={timelinePotential}
-          basePoints={activeQuestion.points}
+          rotateInfo={(isSort ? activeQuestion.sortRotateOnMiss : activeQuestion.timelineRotateOnMiss) ?? true}
+          title={isSort ? activeQuestion.prompt : activeQuestion.timelineTitle}
+          isExactDate={activeQuestion.timelinePrecision === "date"}
         />
       );
     }
@@ -1418,7 +1379,7 @@ export default function GameBoardPage() {
         <AudioModal
           question={modalQuestion}
           boardValues={questions.map((question) => question.points)}
-          playbackCount={turnState.audioPlaybackCounts?.[activeQuestion.id] ?? 0}
+          recordedPlaybackCount={turnState.audioPlaybackCounts?.[activeQuestion.id] ?? 0}
           lockedReplayValue={turnState.audioReplayValues?.[activeQuestion.id]}
           onPlaybackStarted={(mode, replayValue) => {
             const questionId = activeQuestion.id;
@@ -1749,7 +1710,7 @@ export default function GameBoardPage() {
             </div>
           )}
           <div
-            className={`game-modal-shell type-${activeQuestion.type ?? "standard"}`}
+            className={`game-modal-shell type-${activeQuestion.type ?? "standard"}${activeQuestion.type === "timeline" || activeQuestion.type === "sort" ? " ordering-modal-shell" : ""}`}
             ref={gameModalRef}
             tabIndex={-1}
             role="dialog"

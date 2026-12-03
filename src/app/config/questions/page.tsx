@@ -50,6 +50,8 @@ import { StreetViewPicker } from "@/components/config/StreetViewPicker";
 import { GeoguesserSetupInfo } from "@/components/GeoguesserSetupInfo";
 import { StorageBackupPanel } from "@/components/StorageBackupPanel";
 import { getQuestionIssues, isQuestionReady } from "@/lib/questionValidation";
+import { canHideTimelineDateYear, getTimelineEvents } from "@/lib/timeline";
+import { getSortCards } from "@/lib/ordering";
 import { getStandardAnswerCount, getStandardPoints, STANDARD_MAX_ANSWERS, usesCustomScoring } from "@/lib/standardScoring";
 
 type FieldProps = {
@@ -295,6 +297,7 @@ const QUESTION_TYPE_META: Record<
   geoguesser: { label: "Geoguesser", icon: "⌖", accent: "#f59e0b", soft: "rgba(245,158,11,0.14)" },
   joker: { label: "Joker high/low", icon: "♠", accent: "#fb7185", soft: "rgba(251,113,133,0.14)" },
   timeline: { label: "Timeline", icon: "↔", accent: "#34d399", soft: "rgba(52,211,153,0.14)" },
+  sort: { label: "Sort", icon: "⇥", accent: "#56cbd7", soft: "rgba(86,203,215,0.14)" },
 };
 
 const QUESTION_TYPES = Object.keys(QUESTION_TYPE_META) as QuestionType[];
@@ -1843,51 +1846,98 @@ const JokerFields = React.memo(function JokerFields({
   );
 });
 
+function SortFields({ question, onChange }: { question: Question; onChange: (patch: Partial<Question>) => void }) {
+  const itemLabels = [...new Set(getSortCards(question).map((card) => card.revealedText).filter(Boolean))];
+  const startingItem = question.sortStartingItem ?? "";
+  return (
+    <>
+      <label className="label">
+        Sort prompt
+        <textarea className="input" rows={2} value={question.prompt}
+          placeholder="Sort these distances from shortest to longest"
+          onChange={(event) => onChange({ prompt: event.target.value })} />
+      </label>
+      <label className="custom-scoring-toggle" style={{ marginTop: "10px" }}>
+        <input type="checkbox" role="switch" checked={question.sortItemDetails ?? false}
+          onChange={(event) => onChange({ sortItemDetails: event.target.checked })} />
+        <span className="custom-scoring-track" aria-hidden="true"><i /></span>
+        <span>Add values and clues</span>
+      </label>
+      {question.sortItemDetails && (
+        <p className="muted" style={{ margin: "8px 0", fontSize: ".85rem" }}>
+          Use <code>Item | Value | Clue</code>. Values and clues are optional. Players see the clue while placing a card, then the item and value after it is placed. The line order sets the answer.
+        </p>
+      )}
+      <label className="label" style={{ marginTop: "8px" }}>
+        Items in correct order, one per line
+        <textarea className="input" rows={6} value={question.sortItemsText ?? ""}
+          placeholder={question.sortItemDetails
+            ? "Sprint | 100 m | The shortest outdoor Olympic sprint\nTrack lap | 400 m | Once around a standard running track\nMarathon | 42.195 km | The race from Marathon to Athens"
+            : "100-meter dash\n400-meter lap\nHalf marathon\nMarathon"}
+          onChange={(event) => onChange({ sortItemsText: event.target.value })} />
+      </label>
+      <label className="label" style={{ marginTop: "8px" }}>
+        Starting item on the board
+        <select className="input" value={itemLabels.includes(startingItem) ? startingItem : ""}
+          onChange={(event) => onChange({ sortStartingItem: event.target.value || undefined })}>
+          <option value="">Random item</option>
+          {itemLabels.map((label) => <option key={label} value={label}>{label}</option>)}
+        </select>
+      </label>
+      <label className="custom-scoring-toggle" style={{ marginTop: "10px" }}>
+        <input type="checkbox" role="switch" checked={question.sortRotateOnMiss ?? true}
+          onChange={(event) => onChange({ sortRotateOnMiss: event.target.checked })} />
+        <span className="custom-scoring-track" aria-hidden="true"><i /></span>
+        <span>Rotate teams on wrong guess</span>
+      </label>
+      <p className="muted" style={{ margin: "8px 0", fontSize: ".85rem" }}>
+        Each correct placement earns one share of the points. With rotation on, missed cards go to the back of the deck. With rotation off, missed cards are discarded and their shares go unawarded.
+      </p>
+    </>
+  );
+}
+
 const TimelineFields = React.memo(function TimelineFields({
   category,
   points,
   q,
   upsertQuestion,
 }: FieldProps) {
+  const precision = q?.timelinePrecision ?? "year";
+  const usesDates = precision === "date";
+  const dateDisplay = q?.timelineDateDisplay ?? "iso";
+  const usesNorwegianDisplay = dateDisplay === "norwegian" || dateDisplay === "norwegian-numeric";
+  const canHideYear = usesNorwegianDisplay && canHideTimelineDateYear(q);
+  const eventFormat = usesDates ? "YYYY-MM-DD" : "YEAR AC/BC";
+  const anchorLabel = usesDates ? "Center date" : "Center year";
+  const events = usesDates ? q?.timelineDateEvents : q?.timelineEvents;
+  const centerDate = q?.timelineCenterDate ?? "";
+  const eventsId = React.useId();
   const [centerYear, setCenterYear] = useState<number>(q?.timelineCenterYear ?? 2000);
-  const [centerLabel, setCenterLabel] = useState<string>(q?.timelineCenterLabel ?? "Center year");
+  const [centerLabel, setCenterLabel] = useState<string>(q?.timelineCenterLabel ?? "");
   const [title, setTitle] = useState<string>(q?.timelineTitle ?? "Timeline");
-  const [rotateOnMiss, setRotateOnMiss] = useState<boolean>(q?.timelineRotateOnMiss ?? true);
-  const [bulkEvents, setBulkEvents] = useState(
-    (q?.timelineEvents ?? [])
-      .map((ev) => {
-        const baseYear = Math.abs(ev.year ?? 0);
-        const era = ev.year && ev.year < 0 ? "BC" : "AC";
-        const eventText = ev.text ?? "";
-        const timelineText = ev.timelineText ?? ev.text ?? "";
-        return `${baseYear} ${era}, ${eventText}, ${timelineText}`;
-      })
-      .join("\n"),
-    );
+  const savedBulkEvents = (events ?? [])
+    .map((event) => {
+      const year = event.year ?? 0;
+      const position = usesDates ? event.date ?? "" : `${Math.abs(year)} ${year < 0 ? "BC" : "AC"}`;
+      return `${position}, ${event.text}, ${event.timelineText ?? event.text}`;
+    })
+    .join("\n");
+  const [bulkEvents, setBulkEvents] = useState(savedBulkEvents);
 
   React.useEffect(() => {
     setCenterYear(q?.timelineCenterYear ?? 2000);
-    setCenterLabel(q?.timelineCenterLabel ?? "Center year");
+    setCenterLabel(q?.timelineCenterLabel ?? "");
     setTitle(q?.timelineTitle ?? "Timeline");
-    setRotateOnMiss(q?.timelineRotateOnMiss ?? true);
-    setBulkEvents(
-      (q?.timelineEvents ?? [])
-        .map((ev) => {
-          const baseYear = Math.abs(ev.year ?? 0);
-          const era = ev.year && ev.year < 0 ? "BC" : "AC";
-          const eventText = ev.text ?? "";
-          const timelineText = ev.timelineText ?? ev.text ?? "";
-          return `${baseYear} ${era}, ${eventText}, ${timelineText}`;
-        })
-        .join("\n"),
-    );
   }, [
     q?.timelineCenterLabel,
     q?.timelineCenterYear,
-    q?.timelineEvents,
-    q?.timelineRotateOnMiss,
     q?.timelineTitle,
   ]);
+
+  React.useEffect(() => {
+    setBulkEvents(savedBulkEvents);
+  }, [precision, savedBulkEvents]);
 
   const persistCenterYear = () => {
     const safe = Number.isFinite(centerYear) ? Math.round(centerYear) : 2000;
@@ -1896,11 +1946,6 @@ const TimelineFields = React.memo(function TimelineFields({
   };
   const persistCenterLabel = () => {
     upsertQuestion(category, points, { timelineCenterLabel: centerLabel });
-  };
-  const persistSettings = () => {
-    upsertQuestion(category, points, {
-      timelineRotateOnMiss: rotateOnMiss,
-    });
   };
   const persistTitle = () => {
     upsertQuestion(category, points, { timelineTitle: title });
@@ -1912,11 +1957,12 @@ const TimelineFields = React.memo(function TimelineFields({
       .map((line) => line.trim())
       .filter(Boolean)
       .map((line) => {
-        // Expect "YEAR AC/BC, Event prompt, Timeline text"
-        const [yearPart, ...rest] = line.split(",").map((p) => p.trim());
+        const [position, ...rest] = line.split(",").map((p) => p.trim());
         const promptText = rest[0] ?? "";
         const timelineText = rest.slice(1).join(", ") || promptText;
-        const yearTokens = (yearPart || "").split(/\s+/);
+        const event = { id: makeId("timeline"), text: promptText, timelineText };
+        if (usesDates) return { ...event, year: null, date: position };
+        const yearTokens = position.split(/\s+/);
         const yearNum = Number(yearTokens[0]);
         const eraToken = (yearTokens[1] || "AC").toUpperCase();
         const signedYear = Number.isFinite(yearNum)
@@ -1925,39 +1971,90 @@ const TimelineFields = React.memo(function TimelineFields({
             : Math.abs(yearNum)
           : null;
         return {
-          id: makeId("timeline"),
-          text: promptText,
+          ...event,
           year: signedYear,
           isBC: eraToken === "BC",
-          timelineText,
         };
       });
   };
 
   return (
     <>
-      <div
-        style={{
-          padding: "10px",
-          borderRadius: "12px",
-          border: "1px solid rgba(255,255,255,0.12)",
-          background: "rgba(255,255,255,0.04)",
-          color: "var(--muted)",
-          marginBottom: "8px",
-          fontSize: "0.95rem",
-          lineHeight: 1.4,
-        }}
-      >
-        Paste one event per line: YEAR AC/BC, Event prompt, Timeline text.
-      </div>
-      <label className="label">Center year</label>
-      <input
-        className="input"
-        type="number"
-        value={centerYear}
-        onChange={(e) => setCenterYear(Number(e.target.value))}
-        onBlur={persistCenterYear}
-      />
+      <label className="label">
+        Timeline precision
+        <select
+          className="input"
+          value={precision}
+          onChange={(e) => upsertQuestion(category, points, {
+            timelinePrecision: e.target.value === "date" ? "date" : "year",
+          })}
+        >
+          <option value="year">Years</option>
+          <option value="date">Exact dates</option>
+        </select>
+      </label>
+      <label className="label" style={{ marginTop: "8px" }}>
+        {usesDates ? "Center date (YYYY-MM-DD)" : anchorLabel}
+        {usesDates ? (
+          <input
+            className="input"
+            placeholder="YYYY-MM-DD"
+            value={centerDate}
+            onChange={(e) => upsertQuestion(category, points, { timelineCenterDate: e.target.value })}
+          />
+        ) : (
+          <input
+            className="input"
+            type="number"
+            value={centerYear}
+            onChange={(e) => setCenterYear(Number(e.target.value))}
+            onBlur={persistCenterYear}
+          />
+        )}
+      </label>
+      {usesDates && (
+        <>
+          <label className="label" style={{ marginTop: "8px" }}>
+            Date display on the board
+            <select
+              className="input"
+              value={dateDisplay}
+              onChange={(event) => {
+                const value = event.target.value;
+                upsertQuestion(category, points, {
+                  timelineDateDisplay: value === "norwegian" || value === "norwegian-numeric" ? value : "iso",
+                });
+              }}
+            >
+              <option value="iso">YYYY-MM-DD</option>
+              <option value="norwegian">Norwegian (2. juli 2024)</option>
+              <option value="norwegian-numeric">Norwegian numeric (02.07.2024)</option>
+            </select>
+          </label>
+          {usesNorwegianDisplay && (
+            <>
+              <label className="custom-scoring-toggle" style={{ marginTop: "8px" }}>
+                <input
+                  type="checkbox"
+                  role="switch"
+                  disabled={!canHideYear}
+                  checked={canHideYear && (q?.timelineHideDateYear ?? false)}
+                  onChange={(event) => upsertQuestion(category, points, {
+                    timelineHideDateYear: event.target.checked,
+                  })}
+                />
+                <span className="custom-scoring-track" aria-hidden="true"><i /></span>
+                <span>Hide year</span>
+              </label>
+              {!canHideYear && (
+                <p className="muted" style={{ margin: "4px 0", fontSize: ".85rem" }}>
+                  The center date and all event dates must be in the same year.
+                </p>
+              )}
+            </>
+          )}
+        </>
+      )}
       <label className="label" style={{ marginTop: "8px" }}>
         Center label (shown on the timeline)
       </label>
@@ -1966,7 +2063,7 @@ const TimelineFields = React.memo(function TimelineFields({
         value={centerLabel}
         onChange={(e) => setCenterLabel(e.target.value)}
         onBlur={persistCenterLabel}
-        placeholder="Center year"
+        placeholder={anchorLabel}
       />
       <label className="label" style={{ marginTop: "8px" }}>
         Timeline title (shown in modal)
@@ -1985,21 +2082,21 @@ const TimelineFields = React.memo(function TimelineFields({
         >
           <input
             type="checkbox"
-            checked={rotateOnMiss}
-            onChange={(e) => setRotateOnMiss(e.target.checked)}
-            onBlur={persistSettings}
+            checked={q?.timelineRotateOnMiss ?? true}
+            onChange={(event) => upsertQuestion(category, points, { timelineRotateOnMiss: event.target.checked })}
             style={{ width: "16px", height: "16px", cursor: "pointer" }}
           />
           Rotate teams on wrong guess
         </label>
       </div>
       <p className="muted" style={{ margin: "8px 0", fontSize: ".85rem" }}>
-        Each event is worth one share of the question’s points. Correct placements earn that share. Wrong cards return to the back of the deck without revealing their year or losing points. With rotation enabled, the next team takes the next card. If only one card remains, it is tried again. The full pool is awarded once every card is placed correctly.
+        Each correct placement earns one share of the points. With rotation on, missed cards go to the back of the deck. With rotation off, missed cards are discarded and their shares go unawarded.
       </p>
-      <label className="label" style={{ marginTop: "10px" }}>
-        Events (one per line: YEAR AC/BC, Event prompt, Timeline text)
+      <label className="label" htmlFor={eventsId} style={{ marginTop: "10px" }}>
+        Events (one per line: {eventFormat}, Event prompt, Timeline text)
       </label>
       <textarea
+        id={eventsId}
         className="input"
         style={{ minHeight: "160px" }}
         value={bulkEvents}
@@ -2008,9 +2105,13 @@ const TimelineFields = React.memo(function TimelineFields({
         }}
         onBlur={() => {
           const parsed = parseBulkEvents(bulkEvents);
-          upsertQuestion(category, points, { timelineEvents: parsed });
+          upsertQuestion(category, points, usesDates
+            ? { timelineDateEvents: parsed }
+            : { timelineEvents: parsed });
         }}
-        placeholder={`e.g.\n1998 AC, Google founded, Google's rise\n44 BC, Julius Caesar assassinated, End of the Roman Republic`}
+        placeholder={usesDates
+          ? "e.g.\n1969-07-16, Apollo 11 launches, Launch from Kennedy Space Center\n1969-07-20, Apollo 11 lands on the Moon, First crewed Moon landing"
+          : "e.g.\n1998 AC, Google founded, Google's rise\n44 BC, Julius Caesar assassinated, End of the Roman Republic"}
       />
     </>
   );
@@ -3023,7 +3124,9 @@ export default function QuestionConfigPage() {
                 const typeMeta = QUESTION_TYPE_META[questionType];
                 const grid = getConnectionsGrid(q?.connectionsGrid);
                 const summary = questionType === "connections" ? `${grid.columns} × ${grid.rows} · ${grid.columns * grid.rows} tiles` : questionType === "trivia" ? `${q?.triviaItems?.length ?? 0} questions · ${q?.triviaMode === "single" ? "one team" : "all teams"}` : questionType === "timeline"
-                  ? `${q?.timelineEvents?.length ?? 0} timeline events`
+                  ? `${getTimelineEvents(q).length} timeline events`
+                  : questionType === "sort"
+                    ? `${getSortCards(q).length} items to sort`
                   : questionType === "lyrics"
                     ? `${q?.lyricsSegments?.filter((line) => line.trim()).length ?? 0} reveal lines`
                     : questionType === "joker"
@@ -3259,6 +3362,7 @@ export default function QuestionConfigPage() {
                       gridLocked={!turnStateHydrated || q.answered || turnState.connectionsProgress?.[q.id]?.started === true}
                       onChange={patch => upsertQuestion(category, points, patch)} />}
                     {questionType === "trivia" && q && <TriviaFields question={q} onChange={patch => upsertQuestion(category, points, patch)} />}
+                    {questionType === "sort" && q && <SortFields question={q} onChange={patch => upsertQuestion(category, points, patch)} />}
                     {questionType === "standard" && (
                       <StandardFields
                         category={category}

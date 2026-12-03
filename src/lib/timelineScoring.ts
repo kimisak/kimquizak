@@ -3,10 +3,10 @@ export type TimelinePlacementOutcome = {
   correct: boolean;
 };
 
-/** Misses go to the back, with their year and point share still unclaimed. */
-export function advanceTimelineQueue<T>(queue: readonly T[], correct: boolean): T[] {
-  if (!queue.length) return [];
-  return correct ? queue.slice(1) : [...queue.slice(1), queue[0]];
+/** With retries enabled, missed cards go to the back of the queue. */
+export function advanceTimelineQueue<T>(queue: readonly T[], correct: boolean, retryOnMiss = true): T[] {
+  if (!queue.length || correct || !retryOnMiss) return queue.slice(1);
+  return [...queue.slice(1), queue[0]];
 }
 
 export type TimelinePointAllocation = {
@@ -40,7 +40,7 @@ export function allocateTimelinePoints(
       return;
     }
 
-    // Misses do not consume shares: the event returns to the queue until placed correctly.
+    // Only correct placements earn a share of the original pool.
     wrongCounts.set(outcome.teamId, (wrongCounts.get(outcome.teamId) ?? 0) + 1);
   });
 

@@ -38,7 +38,7 @@ export type Team = {
   accentGlow?: string | null;
 };
 
-export type QuestionKind = "standard" | "lyrics" | "geoguesser" | "joker" | "timeline" | "mcq" | "audio" | "booby" | "imageReveal" | "trivia" | "connections";
+export type QuestionKind = "standard" | "lyrics" | "geoguesser" | "joker" | "timeline" | "sort" | "mcq" | "audio" | "booby" | "imageReveal" | "trivia" | "connections";
 export type TriviaItem = { id: string; prompt: string; answer: string; imageData?: string | null; imageName?: string | null };
 export type ImageRevealStyle = "zoom" | "blur" | "noise" | "areas";
 export type ImageRevealProgress = { step: number; points: number; answerRevealed?: boolean; outcome?: "correct" | "skipped"; teamId?: string; revealedAreas?: number[]; areaChosenThisTurn?: boolean };
@@ -111,10 +111,19 @@ export type Question = {
   jokerCount?: number | null;
   jokerMin?: number | null;
   jokerMax?: number | null;
+  timelinePrecision?: TimelinePrecision;
+  timelineDateDisplay?: "iso" | "norwegian" | "norwegian-numeric";
+  timelineHideDateYear?: boolean;
   timelineCenterYear?: number | null;
+  timelineCenterDate?: string;
   timelineCenterLabel?: string | null;
   timelineTitle?: string | null;
   timelineEvents?: TimelineEvent[];
+  timelineDateEvents?: TimelineEvent[];
+  sortItemsText?: string;
+  sortItemDetails?: boolean;
+  sortStartingItem?: string;
+  sortRotateOnMiss?: boolean;
   jokerRotateOnMiss?: boolean | null;
   timelineRotateOnMiss?: boolean | null;
   mcqRotateOnMiss?: boolean | null;
@@ -218,10 +227,13 @@ export type TurnState = {
   hiddenScoreOrder?: string[];
 };
 
+export type TimelinePrecision = "year" | "date";
+
 export type TimelineEvent = {
   id: string;
   text: string; // prompt text before placement
   year: number | null;
+  date?: string;
   isBC?: boolean | null;
   timelineText?: string | null; // what shows on the timeline after placement
 };

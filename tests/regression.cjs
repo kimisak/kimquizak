@@ -123,6 +123,137 @@ test('finale reveals every tier separately from last to first, keeping ties toge
   assert.equal(ordinalPlace(11), '11th'); assert.equal(ordinalPlace(22), '22nd');
 });
 
+test('timeline exact dates validate calendar days, order events, and stack same-day placements', () => {
+  const load = projectLoader();
+  const { getTimelineAnchor, getTimelineEvents, getTimelinePosition } = load('@/lib/timeline');
+  const { isOrderingPlacementCorrect } = load('@/lib/ordering');
+  const { getQuestionIssues } = load('@/lib/questionValidation');
+  const dateEvent = date => ({ id: date, text: 'Event', year: null, date });
+  const question = {
+    type: 'timeline',
+    timelineCenterYear: 2024,
+    timelineCenterDate: '2024-02-28',
+    timelineEvents: [{ id: 'earlier', text: 'Earlier', year: -44 }, { id: 'later', text: 'Later', year: 2024 }],
+    timelineDateEvents: [dateEvent('2024-02-28'), dateEvent('2024-02-29')],
+  };
+  const exactDates = { ...question, timelinePrecision: 'date' };
+  assert.deepEqual(getTimelineEvents(question), question.timelineEvents);
+  assert.deepEqual(getTimelineEvents(exactDates), question.timelineDateEvents);
+  assert.deepEqual(getQuestionIssues(question), []);
+  assert.deepEqual(getQuestionIssues(exactDates), []);
+  assert.deepEqual(getQuestionIssues({ ...exactDates, timelineCenterDate: '2023-02-29' }),
+    ['Enter a valid center date in YYYY-MM-DD format']);
+  for (const date of ['2024-2-28', '2024-02-30', '2024-13-01', '0000-01-01']) {
+    assert.deepEqual(getQuestionIssues({ ...exactDates, timelineDateEvents: [dateEvent(date), dateEvent('2024-02-29')] }),
+      ['Every event needs a valid date in YYYY-MM-DD format and a prompt']);
+  }
+
+  const anchor = getTimelinePosition(getTimelineAnchor(exactDates), 'date');
+  const earlier = getTimelinePosition(dateEvent('2024-02-27'), 'date');
+  const leapDay = getTimelinePosition(dateEvent('2024-02-29'), 'date');
+  const march = getTimelinePosition(dateEvent('2024-03-01'), 'date');
+  assert.equal(isOrderingPlacementCorrect([anchor, march], earlier, { index: 0 }), true);
+  assert.equal(isOrderingPlacementCorrect([anchor, march], leapDay, { index: 1 }), true);
+  assert.equal(isOrderingPlacementCorrect([anchor], leapDay, { index: 1 }), true);
+  assert.equal(isOrderingPlacementCorrect([anchor], leapDay, { index: 0, onPosition: anchor }), false);
+  assert.equal(isOrderingPlacementCorrect([anchor, anchor], anchor, { index: 0 }), false);
+  assert.equal(isOrderingPlacementCorrect([anchor, anchor], anchor, { index: 0, onPosition: anchor }), true);
+});
+
+test('timeline Norwegian labels hide the year only when all dates share it', () => {
+  const { canHideTimelineDateYear, getTimelineRound } = projectLoader()('@/lib/timeline');
+  const question = {
+    timelinePrecision: 'date',
+    timelineCenterDate: '2024-07-02',
+    timelineDateEvents: [
+      { id: 'before', text: 'Before', date: '2024-01-01' },
+      { id: 'after', text: 'After', date: '2024-12-31' },
+    ],
+  };
+  const norwegian = { ...question, timelineDateDisplay: 'norwegian' };
+  const hideYear = { ...norwegian, timelineHideDateYear: true };
+  assert.equal(getTimelineRound(question).anchor.positionLabel, '2024-07-02');
+  assert.equal(getTimelineRound(norwegian).anchor.positionLabel, '2. juli 2024');
+  assert.equal(canHideTimelineDateYear(hideYear), true);
+  const { anchor, cards } = getTimelineRound(hideYear);
+  assert.equal(anchor.positionLabel, '2. juli');
+  assert.deepEqual(cards.map(card => card.positionLabel), ['1. januar', '31. desember']);
+  assert.equal(anchor.position, getTimelineRound(question).anchor.position);
+
+  const crossYearAnchor = { ...hideYear, timelineCenterDate: '2023-07-02' };
+  assert.equal(canHideTimelineDateYear(crossYearAnchor), false);
+  assert.equal(getTimelineRound(crossYearAnchor).anchor.positionLabel, '2. juli 2023');
+  assert.equal(getTimelineRound(crossYearAnchor).cards[0].positionLabel, '1. januar 2024');
+  const crossYearEvent = { ...hideYear, timelineDateEvents: [{ id: 'next', text: 'Next year', date: '2025-01-01' }] };
+  assert.equal(getTimelineRound(crossYearEvent).anchor.positionLabel, '2. juli 2024');
+  assert.equal(canHideTimelineDateYear({ ...hideYear, timelineCenterDate: '2024-02-30' }), false);
+
+  const numeric = { ...question, timelineDateDisplay: 'norwegian-numeric' };
+  assert.equal(getTimelineRound(numeric).anchor.positionLabel, '02.07.2024');
+  const compact = getTimelineRound({ ...numeric, timelineHideDateYear: true });
+  assert.equal(compact.anchor.positionLabel, '02.07');
+  assert.deepEqual(compact.cards.map(card => card.positionLabel), ['01.01', '31.12']);
+  assert.equal(compact.anchor.position, anchor.position);
+  assert.equal(getTimelineRound({ ...crossYearAnchor, timelineDateDisplay: 'norwegian-numeric' }).anchor.positionLabel, '02.07.2023');
+});
+
+test('sort validates distinct items and uses the authored order for placement and scoring', () => {
+  const load = projectLoader();
+  const { getSortCards, isOrderingPlacementCorrect } = load('@/lib/ordering');
+  const { getQuestionIssues } = load('@/lib/questionValidation');
+  const { advanceTimelineQueue, allocateTimelinePoints } = load('@/lib/timelineScoring');
+  const question = { type: 'sort', prompt: 'Order the races by distance', sortItemsText: ' 100 m\r\n\r\n400 m\nMarathon ' };
+  const [first, anchor, last] = getSortCards(question);
+  assert.deepEqual([first.text, anchor.text, last.text], ['100 m', '400 m', 'Marathon']);
+  assert.deepEqual(getQuestionIssues(question), []);
+  assert.deepEqual(getQuestionIssues({ ...question, sortItemsText: '100 m\nMarathon' }), []);
+  assert.deepEqual(getQuestionIssues({ ...question, prompt: '', sortItemsText: '100 m' }), [
+    'Add a prompt that explains how to sort the items',
+    'Add at least two items to sort',
+  ]);
+  assert.deepEqual(getQuestionIssues({ ...question, sortItemsText: '100 m\n100   M' }), [
+    'Use a distinct label for each item',
+  ]);
+  assert.equal(isOrderingPlacementCorrect([anchor.position], last.position, { index: 0 }), false);
+  assert.deepEqual(advanceTimelineQueue([last, first], false), [first, last]);
+  assert.equal(isOrderingPlacementCorrect([anchor.position], first.position, { index: 0 }), true);
+  assert.equal(isOrderingPlacementCorrect([first.position, anchor.position], last.position, { index: 2 }), true);
+  const results = allocateTimelinePoints(300, 2, [
+    { teamId: 'a', correct: false },
+    { teamId: 'b', correct: true },
+    { teamId: 'b', correct: true },
+  ], ['a', 'b']);
+  assert.deepEqual(results.map(({ points }) => points), [0, 300]);
+});
+
+test('sort details keep clues separate from revealed names and values', () => {
+  const load = projectLoader();
+  const { getSortCards } = load('@/lib/ordering');
+  const { getQuestionIssues } = load('@/lib/questionValidation');
+  const question = {
+    type: 'sort',
+    prompt: 'Order these distances from shortest to longest',
+    sortItemsText: 'Meter stick | 100 cm | A classroom measuring tool\nSprint | 100 m | The shortest outdoor Olympic sprint\nMarathon | 42.195 km',
+  };
+  assert.equal(getSortCards(question)[0].text, 'Meter stick | 100 cm | A classroom measuring tool');
+  const detailed = { ...question, sortItemDetails: true };
+  const cards = getSortCards(detailed);
+  assert.deepEqual(cards.map(({ text }) => text), ['A classroom measuring tool', 'The shortest outdoor Olympic sprint', 'Marathon']);
+  assert.deepEqual(cards.map(({ position, revealedText, positionLabel }) => [position, revealedText, positionLabel]), [
+    [0, 'Meter stick', '100 cm'], [1, 'Sprint', '100 m'], [2, 'Marathon', '42.195 km'],
+  ]);
+  assert.deepEqual(getQuestionIssues(detailed), []);
+  const noValues = { ...detailed, sortItemsText: 'Earth || The blue planet\nMars || The fourth planet' };
+  assert.deepEqual(getQuestionIssues(noValues), []);
+  assert.equal(getSortCards(noValues)[1].positionLabel, undefined);
+  assert.deepEqual(getQuestionIssues({ ...detailed, sortItemsText: ' | 1 L | A clue\nBucket | 10 L' }), [
+    'Give every item a label',
+  ]);
+  assert.deepEqual(getQuestionIssues({ ...detailed, sortItemsText: 'Mars || Planet\nEarth || planet' }), [
+    'Use a distinct clue or label on each card',
+  ]);
+});
+
 test('timeline misses leave shares unclaimed instead of rewarding any team', () => {
   const { allocateTimelinePoints } = projectLoader()('@/lib/timelineScoring');
   const allocate = (total, count, outcomes, teams = ['a', 'b', 'c']) => allocateTimelinePoints(total, count, outcomes, teams);
@@ -161,6 +292,24 @@ test('timeline recycles misses, including the last card, and preserves the full 
   assert.equal(result[0].points, 0);
   assert.equal(result[1].points, 500);
   assert.equal(result[1].correctCount, 2);
+});
+
+test('ordering without rotation discards missed cards and preserves the original point shares', () => {
+  const { advanceTimelineQueue, allocateTimelinePoints } = projectLoader()('@/lib/timelineScoring');
+  let queue = ['first', 'second', 'third'];
+  const total = queue.length;
+  const outcomes = [];
+  const answer = (correct) => {
+    outcomes.push({ teamId: 'a', correct });
+    queue = advanceTimelineQueue(queue, correct, false);
+    return allocateTimelinePoints(300, total, outcomes, ['a', 'b'])[0].points;
+  };
+  assert.equal(answer(true), 100);
+  assert.equal(answer(false), 100);
+  assert.deepEqual(queue, ['third']);
+  assert.equal(answer(false), 100);
+  assert.deepEqual(queue, []);
+  assert.equal(allocateTimelinePoints(300, 3, [{ teamId: 'a', correct: false }], ['a'])[0].points, 0);
 });
 
 test('fill-frame portrait crops can pan to either edge even at minimum zoom', () => {

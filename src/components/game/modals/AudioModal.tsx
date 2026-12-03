@@ -22,7 +22,7 @@ type Props = {
   onCorrect: () => void;
   onWrong: () => void;
   disableActions?: boolean;
-  playbackCount: number;
+  recordedPlaybackCount: number;
   lockedReplayValue?: number;
   onPlaybackStarted: (mode: "first" | "replay", replayValue: number | null) => void;
 };
@@ -51,7 +51,7 @@ export function AudioModal({
   onCorrect,
   onWrong,
   disableActions,
-  playbackCount,
+  recordedPlaybackCount,
   lockedReplayValue,
   onPlaybackStarted,
 }: Props) {
@@ -67,6 +67,7 @@ export function AudioModal({
   const [isLoading, setIsLoading] = useState(false);
   const [playerReady, setPlayerReady] = useState(false);
   const [playerError, setPlayerError] = useState("");
+  const [listenCount, setListenCount] = useState(0);
   const [lastAttemptMode, setLastAttemptMode] = useState<"first" | "replay">("first");
   const [remaining, setRemaining] = useState<number>(question.audioStopSeconds ?? DEFAULT_STOP_SECONDS);
 
@@ -126,15 +127,15 @@ export function AudioModal({
     }, 100);
   }, [clearPlaybackMonitor, stopPlayback]);
 
-  const replayValue = getAudioReplayValue(question.points, boardValues);
+  const replayValue = lockedReplayValue ?? getAudioReplayValue(question.points, boardValues);
   const replayEnabled = Boolean(question.audioReplayEnabled && replayValue !== null && !question.answered);
-  const hasPlayed = playbackCount > 0;
-  const availablePoints = getAudioAvailablePoints(question.points, playbackCount, boardValues, lockedReplayValue);
+  const hasPlayed = listenCount > 0;
+  const availablePoints = getAudioAvailablePoints(question.points, recordedPlaybackCount, boardValues, lockedReplayValue);
 
   const startPlayback = (mode: "first" | "replay") => {
     if (!videoId || !playerRef.current || !playerReady || isLoading || isPlaying) return;
     if (mode === "first" && hasPlayed) return;
-    if (mode === "replay" && (!replayEnabled || playbackCount !== 1)) return;
+    if (mode === "replay" && (!replayEnabled || listenCount !== 1)) return;
     stopPlayback(true);
     setRemaining(stopAfter);
     setPlayerError("");
@@ -177,6 +178,7 @@ export function AudioModal({
               if (!playRequestedRef.current) return;
               if (event.data === YT.PlayerState.PLAYING) {
                 if (pendingModeRef.current) {
+                  setListenCount(pendingModeRef.current === "replay" ? 2 : 1);
                   onPlaybackStartedRef.current(pendingModeRef.current, pendingReplayValueRef.current);
                   pendingModeRef.current = null;
                   pendingReplayValueRef.current = null;
@@ -265,7 +267,7 @@ export function AudioModal({
     || (!embedUrl ? "No YouTube clip configured" : null)
     || (isPlaying ? `${remaining.toFixed(1)} seconds remaining` : null)
     || (isLoading ? lastAttemptMode === "replay" ? `Preparing replay · still worth ${availablePoints} pts` : "YouTube connected · timer waits for the first sound" : null)
-    || (playbackCount >= 2 ? `Replay used · ${availablePoints} pts available` : null)
+    || (listenCount >= 2 ? `Replay used · ${availablePoints} pts available` : null)
     || (hasPlayed ? replayEnabled ? `First listen complete · replay for ${replayValue} pts or answer now` : "Clip complete · reveal when the team has answered" : null)
     || (playerReady ? "Clip loaded and ready" : "Preparing the clip in the background");
 
@@ -324,14 +326,14 @@ export function AudioModal({
                     {isLoading ? "···" : isPlaying ? "♫" : hasPlayed ? "✓" : "▶"}
                   </span>
                 </button>
-                <strong>{isLoading ? "Connecting" : isPlaying ? "Now playing" : playbackCount >= 2 ? "Replay used" : hasPlayed ? "Played once" : "Play clip"}</strong>
+                <strong>{isLoading ? "Connecting" : isPlaying ? "Now playing" : listenCount >= 2 ? "Replay used" : hasPlayed ? "Played once" : "Play clip"}</strong>
                 <small>{statusCopy}</small>
               </div>
 
               <div className="audio-console-footer">
-                <span>{isPlaying ? `${remaining.toFixed(1)} / ${stopAfter.toFixed(1)} sec` : `${availablePoints} pts available${playbackCount >= 2 ? ` · ${question.points} original` : ""}`}</span>
+                <span>{isPlaying ? `${remaining.toFixed(1)} / ${stopAfter.toFixed(1)} sec` : `${availablePoints} pts available${availablePoints < question.points ? ` · ${question.points} original` : ""}`}</span>
                 <div className="audio-console-controls">
-                  {replayEnabled && playbackCount === 1 && (
+                  {replayEnabled && listenCount === 1 && (
                     <button className="audio-replay-control" type="button" onClick={() => startPlayback("replay")} disabled={!playerReady || isLoading || isPlaying}>
                       ↻ Replay for {replayValue} pts
                     </button>
