@@ -68,6 +68,7 @@ export const QuestionOverview = memo(function QuestionOverview({ categories, que
   if (!questions.length) return null;
 
   const pointValues = [...new Set(questions.map(question => question.points))].sort((a, b) => a - b);
+  const availableTypes = Object.keys(typeInfo) as QuestionKind[];
   const categorySlots = new Map<string, Map<number, Question>>();
   const typeCounts = new Map<QuestionKind, number>();
   for (const question of questions) {
@@ -81,13 +82,16 @@ export const QuestionOverview = memo(function QuestionOverview({ categories, que
   const breakdown = [...typeCounts].sort(([a, aCount], [b, bCount]) =>
     bCount - aCount || typeInfo[a].label.localeCompare(typeInfo[b].label),
   );
+  const unusedTypes = availableTypes
+    .filter(type => !typeCounts.has(type))
+    .sort((a, b) => typeInfo[a].label.localeCompare(typeInfo[b].label));
 
   return (
     <section className="backup-drawer question-overview" aria-labelledby="question-overview-title">
       <h2 id="question-overview-title">Quiz overview</h2>
       <p>
         {questions.length} {questions.length === 1 ? "question" : "questions"} across {categories.length} {categories.length === 1 ? "category" : "categories"}.
-        {" "}{readyCount} ready to play. {typeCounts.size} of {Object.keys(typeInfo).length} question types used.
+        {" "}{readyCount} ready to play. {typeCounts.size} of {availableTypes.length} question types used.
       </p>
       <div className="question-overview-table-wrap" role="region" aria-label="Question types by category and points" tabIndex={0}>
         <table className="question-overview-table" aria-label="Board overview">
@@ -132,6 +136,12 @@ export const QuestionOverview = memo(function QuestionOverview({ categories, que
       <ul className="question-overview-counts">
         {breakdown.map(([type, count]) => <li key={type}>{typeInfo[type].label} <strong>{count}</strong></li>)}
       </ul>
+      <h3 id="question-overview-unused">Unused question types</h3>
+      {unusedTypes.length ? (
+        <ul className="question-overview-counts" aria-labelledby="question-overview-unused">
+          {unusedTypes.map(type => <li key={type}>{typeInfo[type].label}</li>)}
+        </ul>
+      ) : <p>All question types are used.</p>}
     </section>
   );
 });
