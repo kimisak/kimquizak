@@ -58,7 +58,7 @@ const demo = require('../default_questions.json');
     await customCard.click();
     await customCard.getByRole('switch',{name:'Custom points'}).check();
     await customCard.getByRole('textbox',{name:'Answer 1 label'}).fill('Song title');
-    await customCard.getByRole('spinbutton',{name:'Answer 1 points'}).fill('200');
+    await customCard.getByRole('spinbutton',{name:'Answer 1 points'}).fill('100');
     await customCard.getByRole('button',{name:'Add scoring answer'}).click();
     await customCard.getByRole('textbox',{name:'Answer 2 label'}).fill('Artist');
     await page.waitForFunction(() => new Promise(resolve => {
@@ -72,20 +72,25 @@ const demo = require('../default_questions.json');
           const questions = read.result ?? [];
           const customAnswers = questions.find(question => question.id === 'audio-reopen')?.customScoring?.answers;
           resolve(questions.find(question => question.id === 'audio-free-replay')?.audioReplayMode === 'free'
-            && customAnswers?.[0]?.points === 200
-            && customAnswers?.[1]?.points === 100 && customAnswers[1].label === 'Artist');
+            && customAnswers?.[0]?.points === 100
+            && customAnswers?.[1]?.points === 200 && customAnswers[1].label === 'Artist');
           db.close();
         };
       };
     }));
     await page.goto(baseUrl+'/game');
     const tile = page.getByRole('button',{name:'AUDIO, 300 points',exact:true});
+    const splits = page.locator('.question-modal-point-splits');
+    await tile.waitFor();
+    assert.equal(await splits.count(),0,'Point splits are hidden on the board');
     await tile.click();
     await page.waitForFunction(()=>window.audioCreates===1);
+    assert.equal(await splits.innerText(),'2 splits · 100 + 200 pts','Splits follow the authored answer order');
+    assert.equal(await page.getByText('Song title',{exact:true}).count(),0,'The indicator does not reveal scoring labels');
     await page.getByRole('button',{name:'Reveal answer',exact:true}).click();
     await page.waitForFunction(()=>document.querySelector('.audio-answer-stage'));
-    await page.getByRole('checkbox',{name:'Song title 200 pts'}).waitFor();
-    await page.getByRole('checkbox',{name:'Artist 100 pts'}).waitFor();
+    await page.getByRole('checkbox',{name:'Song title 100 pts'}).waitFor();
+    await page.getByRole('checkbox',{name:'Artist 200 pts'}).waitFor();
     await page.keyboard.press('Escape');
     await page.waitForFunction(()=>window.audioDestroys===1);
     assert.deepEqual(errors,[],'Revealing and closing an unready player must not call missing methods');
@@ -131,18 +136,19 @@ const demo = require('../default_questions.json');
 
     await openReady(5);
     await page.getByText('100 pts available · 300 original',{exact:true}).waitFor();
+    assert.equal(await splits.innerText(),'2 splits · 33 + 67 pts');
     await play.click();
     await playing.waitFor();
     await page.getByRole('button',{name:'Reveal answer',exact:true}).click();
-    await page.getByRole('checkbox',{name:'Song title 67 pts'}).check();
-    await page.getByRole('checkbox',{name:'Artist 33 pts'}).waitFor();
-    await page.locator('.custom-marking-total').filter({hasText:/^67 pts$/}).waitFor();
+    await page.getByRole('checkbox',{name:'Song title 33 pts'}).check();
+    await page.getByRole('checkbox',{name:'Artist 67 pts'}).waitFor();
+    await page.locator('.custom-marking-total').filter({hasText:/^33 pts$/}).waitFor();
     await page.getByRole('button',{name:'Apply & continue',exact:true}).click();
     await page.waitForFunction(()=>window.audioDestroys===5);
     await page.waitForFunction(()=>JSON.parse(localStorage.getItem('kimquizak_turn_state_v1') ?? '{}')
       .audioReplayValues?.['audio-reopen'] === 100);
     await page.waitForFunction(()=>JSON.parse(localStorage.getItem('kimquizak_score_history_v1') ?? '[]')
-      .some(entry=>entry.questionId==='audio-reopen' && entry.delta===67 && entry.reason.includes('1/2 correct answers')));
+      .some(entry=>entry.questionId==='audio-reopen' && entry.delta===33 && entry.reason.includes('1/2 correct answers')));
 
     await openReady(6,page.getByRole('button',{name:'AUDIO, 100 points',exact:true}));
     await play.click();

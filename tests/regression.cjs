@@ -639,7 +639,7 @@ test('host countdowns are not random draws and mixed player draws do not repeat'
 });
 
 test('standard partial credit validates answer counts and preserves the full point pool', () => {
-  const { getStandardAnswerCount, getStandardPoints } = projectLoader()('@/lib/standardScoring');
+  const { getPointSplitShares, getStandardAnswerCount, getStandardPoints } = projectLoader()('@/lib/standardScoring');
   const { getQuestionIssues } = projectLoader()('@/lib/questionValidation');
   const question = { type:'standard', prompt:'Song and artist?', answer:'A song · An artist', points:500 };
   assert.equal(getStandardAnswerCount(question), 1, 'Existing quizzes retain full-or-no scoring');
@@ -654,6 +654,7 @@ test('standard partial credit validates answer counts and preserves the full poi
   }
   assert.equal(getStandardPoints({...question, points:300, standardAnswerCount:2}, 1), 150);
   assert.equal(getStandardPoints({...question, standardAnswerCount:3}, 2), 333);
+  assert.deepEqual(getPointSplitShares({ ...question, points:100, standardAnswerCount:3 }), [33,33,34]);
   for (const invalid of [0,-1,1.5,13,NaN]) assert(getQuestionIssues({...question, standardAnswerCount:invalid}).length);
   for (const invalid of [-1,1.5,4,NaN]) assert.equal(getStandardPoints({...question, standardAnswerCount:3}, invalid), 0);
 });

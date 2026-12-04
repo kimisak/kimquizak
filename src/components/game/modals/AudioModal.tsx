@@ -286,6 +286,7 @@ export function AudioModal({
         category={question.category}
         typeLabel="Guess the audio"
         points={availablePoints}
+        splitQuestion={showAnswer ? undefined : question}
         teamName={teamName}
         teamColor={teamColor}
         teamEmoji={teamEmoji}

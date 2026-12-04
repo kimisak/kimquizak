@@ -70,6 +70,7 @@ export function StandardModal({
         category={question.category}
         typeLabel="Standard"
         points={question.points}
+        splitQuestion={showAnswer ? undefined : question}
         teamName={teamName}
         teamColor={teamColor}
         teamEmoji={teamEmoji}

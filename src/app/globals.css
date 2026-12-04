@@ -1522,6 +1522,7 @@ select.input option { background: var(--cream); color: var(--cocoa); }
 .question-modal-header { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 18px; padding: 20px 24px 17px; border-bottom: 1px solid rgba(234,208,141,.22); background: linear-gradient(90deg,rgba(255,248,232,.055),transparent); }
 .question-modal-heading { display: grid; gap: 2px; }
 .question-modal-heading > span { color: #cbbda7; font-size: .74rem; font-weight: 900; letter-spacing: .09em; text-transform: uppercase; }
+.question-modal-heading > .question-modal-point-splits { margin-top: 4px; color: var(--brass-light); font-size: .78rem; letter-spacing: normal; text-transform: none; overflow-wrap: anywhere; }
 .question-modal-heading > strong { color: #fff8e8; font-family: var(--font-display); font-size: clamp(1.55rem,3vw,2.25rem); letter-spacing: -.035em; line-height: 1; }
 .question-modal-heading small { color: var(--brass-light); font-family: var(--font-body); font-size: .38em; letter-spacing: .06em; text-transform: uppercase; }
 .question-modal-team-context { display: flex; min-width: 0; align-items: center; gap: 9px; }

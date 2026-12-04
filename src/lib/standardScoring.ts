@@ -69,6 +69,14 @@ export function getStandardAnswerCount(question: Pick<Question, "standardAnswerC
   return Number.isInteger(count) && count >= 1 && count <= STANDARD_MAX_ANSWERS ? count : 1;
 }
 
+export function getPointSplitShares(question: ScoredQuestion, availablePoints = question.points): number[] {
+  if (usesCustomScoring(question)) return getCustomAnswerPoints(question, availablePoints);
+  const scoring = { ...question, points: availablePoints };
+  return Array.from({ length: getStandardAnswerCount(question) }, (_, index) =>
+    getStandardPoints(scoring, index + 1) - getStandardPoints(scoring, index),
+  );
+}
+
 export function getStandardPoints(question: Pick<Question, "standardAnswerCount" | "points">, correctCount: number): number {
   const count = getStandardAnswerCount(question);
   if (!Number.isInteger(correctCount) || correctCount < 0 || correctCount > count) return 0;

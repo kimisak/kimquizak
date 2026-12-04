@@ -114,6 +114,7 @@ export function BoobyModal({
         category={question.category}
         typeLabel={showMessage ? "Challenge" : "Question"}
         points={question.points}
+        splitQuestion={showMessage ? question : undefined}
         teamName={teamName}
         teamColor={teamColor}
         teamEmoji={teamEmoji}
