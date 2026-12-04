@@ -60,10 +60,11 @@ function describeOptions(question: Question, pointValues: number[]): string {
   }
 }
 
-export const QuestionOverview = memo(function QuestionOverview({ categories, questions, typeInfo }: {
+export const QuestionOverview = memo(function QuestionOverview({ categories, questions, typeInfo, revealLabels }: {
   categories: string[];
   questions: Question[];
   typeInfo: Record<QuestionKind, TypeInfo>;
+  revealLabels: ReadonlyMap<string, string>;
 }) {
   if (!questions.length) return null;
 
@@ -118,12 +119,14 @@ export const QuestionOverview = memo(function QuestionOverview({ categories, que
                   if (!question) return <td key={category} aria-label="Empty slot">—</td>;
                   const info = typeInfo[question.type ?? "standard"];
                   const details = describeOptions(question, pointValues);
+                  const revealLabel = revealLabels.get(question.id);
                   return (
                     <td key={category}>
                       <span className="question-overview-type" style={{ "--overview-accent": info.accent } as CSSProperties}>
                         {info.label}
                       </span>
                       {details && <small>{details}</small>}
+                      {revealLabel && <div className="question-overview-reveal"><span className="question-reveal-badge">{revealLabel}</span></div>}
                     </td>
                   );
                 })}

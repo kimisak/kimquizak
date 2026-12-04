@@ -352,6 +352,7 @@ select.input option { background: var(--cream); color: var(--cocoa); }
 .question-overview-table tbody tr:nth-child(even) { background: rgba(0,0,0,.09); }
 .question-overview-table small { display: block; margin-top: 2px; color: #cdbfa9; font-weight: 500; }
 .question-overview-type { display: inline-block; border-inline-start: 3px solid var(--overview-accent); padding-inline-start: 6px; font-weight: 750; }
+.question-overview-reveal { margin-top: 4px; }
 .question-overview h3 { margin: 14px 0 6px; font-size: .9rem; }
 .question-overview-counts { display: flex; flex-wrap: wrap; gap: 5px 14px; margin: 0; padding: 0; list-style: none; font-size: .85rem; }
 .question-overview-counts strong { margin-inline-start: 3px; color: var(--brass-light); }
@@ -692,6 +693,19 @@ select.input option { background: var(--cream); color: var(--cocoa); }
 .question-points-unit, .question-card-status, .question-played-status { font-size: .65rem; font-weight: 850; letter-spacing: .07em; text-transform: uppercase; }
 .question-card-status { margin-left: auto; color: var(--green); }
 .question-card.incomplete .question-card-status { color: #8b5c15; }
+.question-reveal-badge {
+  display: inline-block;
+  flex: 0 0 auto;
+  max-width: 8rem;
+  padding: 3px 6px;
+  border: 1px solid #b9a5c4;
+  border-radius: 5px;
+  background: var(--site-secondary-tint, #eee2f0);
+  color: var(--site-secondary-deep, #512b61);
+  font-size: .68rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
 .question-card-identity { display: flex; align-items: center; gap: 9px; margin-top: 16px; font-weight: 800; }
 .question-card-identity.compact { min-width:150px; margin:0 8px; flex:0 0 auto; gap:7px; font-size:.76rem; }
 .question-card-identity.compact .question-type-icon { width:30px; height:30px; font-size:.88rem; }
@@ -706,6 +720,7 @@ select.input option { background: var(--cream); color: var(--cocoa); }
   .question-card-identity.compact { min-width:0; margin-inline:3px; flex:1 1 auto; }
   .question-card-identity.compact strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .question-card:not(.expanded) .question-card-status { margin-left:auto; white-space:nowrap; }
+  .question-card-toggle-meta .question-reveal-badge { max-width: 6rem; }
 }
 .question-type-picker { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 17px; padding: 9px; border-radius: 14px; background: #ead9bb; }
 .question-type-picker button { display: inline-flex; min-width: max-content; min-height: 44px; align-items: center; justify-content: center; gap: 6px; padding: 8px 11px; border: 1px solid rgba(74,48,37,.22); border-radius: 10px; background: rgba(255,253,245,.72); color: var(--cocoa); font-size: .69rem; font-weight: 800; cursor: pointer; }
@@ -2785,6 +2800,11 @@ select.input option { background: var(--cream); color: var(--cocoa); }
 .connections-config { display:grid; gap:16px; }
 .connections-rollover > small { display:block; margin-top:6px; }
 .connections-config-words { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-top:10px; }
+.connections-guess-messages, .connections-guess-message-fields { min-width:0; display:grid; gap:10px; }
+.connections-guess-messages > button, .connections-guess-message-fields > button { justify-self:start; }
+.connections-guess-message-fields { margin:0; padding:10px; border:var(--line); border-radius:10px; }
+.connections-guess-tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr)); gap:8px; }
+.connections-guess-tiles select { min-width:0; width:100%; }
 .connections-pacing-note { padding:14px; border-radius:12px; background:rgba(180,137,62,.13); font-size:.9rem; }
 .game-modal-shell.type-connections { width:min(96vw,1300px) !important; }
 .game-modal-shell > .connections-modal.card { --round-accent:#d4ad68; height:100%; display:flex; flex-direction:column; overflow:hidden !important; padding:0; }
@@ -2804,14 +2824,15 @@ select.input option { background: var(--cream); color: var(--cocoa); }
 .connections-tile.selected { background:#d7af60; border-color:#fff8e8; box-shadow:inset 0 0 0 2px #173429; }
 .connections-tile:disabled { opacity:.8; cursor:default; }
 .connections-tile:focus-visible { outline:3px solid #fff8e8; outline-offset:2px; }
-.connections-group { grid-column:1/-1; display:flex; flex-direction:column; justify-content:center; align-items:center; gap:3px; padding:8px 12px; min-height:0; min-width:0; border-radius:12px; color:#13271e; text-align:center; overflow-wrap:anywhere; }
+.connections-group { grid-column:1/-1; container-type:size; display:flex; flex-direction:column; justify-content:center; align-items:center; gap:4px; padding:6px 12px; min-height:0; min-width:0; border-radius:12px; color:#13271e; text-align:center; line-height:1.1; overflow-wrap:anywhere; }
 .connections-group.group-0 { background:#ead08a; }
 .connections-group.group-1 { background:#b9cba0; }
 .connections-group.group-2 { background:#a9c9d5; }
 .connections-group.group-3 { background:#c8b7d6; }
-.connections-group strong { font-size:clamp(.9rem,1.8vw,1.4rem); }
-.connections-group span { font-size:clamp(.72rem,1.3vw,1.05rem); }
-.connections-group small { font-size:.62rem; font-weight:800; text-transform:uppercase; letter-spacing:.08em; }
+.connections-group-title { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:2px 10px; }
+.connections-group-title strong { font-family:var(--font-display); font-size:clamp(1rem,min(5cqw,38cqh),2.5rem); font-weight:800; }
+.connections-group-title small { padding:2px 6px; border-radius:999px; background:#13271e15; font-size:clamp(.6rem,11cqh,.72rem); font-weight:800; white-space:nowrap; }
+.connections-group-words { font-size:clamp(.88rem,min(4.5cqw,29cqh),1.875rem); font-weight:600; }
 .connections-status { min-height:1.3em; color:#f5dfab; font-size:clamp(.75rem,1.2vw,1rem); }
 .connections-answers { display:flex; flex-direction:column; flex:1; min-height:0; gap:10px; }
 .connections-outcome { margin:0; }
@@ -2824,6 +2845,10 @@ select.input option { background: var(--cream); color: var(--cocoa); }
 .connections-actions > div { display:flex; flex-wrap:wrap; gap:8px; }
 @keyframes connections-reveal { from { opacity:0; transform:translateY(12px) scale(.98); } to { opacity:1; transform:none; } }
 @media (prefers-reduced-motion:reduce) { .connections-group.revealed { animation:none; } }
+@media (max-height:680px) {
+  .connections-tile { padding-block:2px; }
+  .connections-group { padding-block:3px; gap:1px; }
+}
 @media (max-width:600px) {
   .connections-config-words { grid-template-columns:1fr; }
   .connections-body { padding:12px; }
@@ -2838,6 +2863,17 @@ select.input option { background: var(--cream); color: var(--cocoa); }
 .connections-text-input { min-height:10em; overflow:hidden; resize:none; white-space:pre-wrap; overflow-wrap:anywhere; }
 .connections-body { position:relative; }
 .connections-hint { position:absolute; z-index:3; top:42%; left:50%; transform:translate(-50%,-50%); padding:16px 24px; border:1px solid #d4ad68; border-radius:12px; background:#fff8e8; color:#173429; box-shadow:0 12px 36px #0008; font-weight:800; text-align:center; pointer-events:none; animation:connections-hint-fade 2.8s ease both; }
+.connections-hint.is-baited {
+  display:grid; gap:12px; width:max-content; min-width:min(16rem,calc(100% - 24px));
+  max-width:min(36rem,calc(100% - 24px)); padding:clamp(14px,3vw,28px);
+  border:2px solid #ffb4a9; background:#632e2a; color:#fff8e8; animation-duration:3.6s;
+}
+.connections-guess-message { display:grid; gap:6px; line-height:1.15; overflow-wrap:anywhere; }
+.connections-guess-message strong { color:#ffcbc2; font-size:clamp(.85rem,2vw,1.15rem); text-transform:uppercase; letter-spacing:.1em; }
+.connections-guess-message span { font-family:var(--font-display); font-size:clamp(1.65rem,5.2vw,3.6rem); font-weight:800; }
+.connections-guess-message small { font-size:clamp(.85rem,1.7vw,1.1rem); }
+.connections-team-handoff { display:grid; justify-items:center; gap:6px; }
+.connections-team-handoff > span { font-size:clamp(1rem,2vw,1.5rem); }
 @keyframes connections-hint-fade { 0% { opacity:0; } 10%,75% { opacity:1; } 100% { opacity:0; } }
 @media (prefers-reduced-motion:reduce) { .connections-hint { animation:none; } }
 

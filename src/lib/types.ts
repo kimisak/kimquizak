@@ -70,6 +70,7 @@ export type Question = {
   connectionsGuessSeconds?: number;
   connectionsMistakeLimit?: number;
   connectionsRotateOnMiss?: boolean;
+  connectionsGuessMessages?: ConnectionsGuessMessage[];
   imageRevealLevels?: number[];
   imageRevealStyleLevels?: Partial<Record<ImageRevealStyle, number[]>>;
   imageRevealPatchOverrides?: Array<Record<number, boolean>>;
@@ -192,6 +193,7 @@ export type ScoringAnswer = { label: string; points: number };
 export type ConnectionsGrid = "3x3" | "3x4" | "4x4";
 
 export type ConnectionsGroup = { label: string; words: string[] };
+export type ConnectionsGuessMessage = { tiles: string[]; message: string };
 export type ConnectionsProgress = {
   order: number[];
   solved: number[];
@@ -199,11 +201,14 @@ export type ConnectionsProgress = {
   attempts: string[];
   pointsByTeam: Record<string, number>;
   teamId: string;
+  startingTeamId?: string;
   started: boolean;
   deadline: number | null;
+  pausedRemainingMs?: number;
   finished: boolean;
   finishReason?: "solved" | "mistakes" | "host";
   feedback?: string;
+  guessMessage?: string;
 };
 
 export type McqProgress = {

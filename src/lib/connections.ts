@@ -77,6 +77,9 @@ export function formatConnectionsText(groups: ConnectionsGroup[], filler: string
   return lines.join("\n");
 }
 
+const normalizeTile = (word: string) => word.trim().normalize("NFC").toLocaleLowerCase();
+const tileCombinationKey = (tiles: string[]) => JSON.stringify(tiles.map(normalizeTile).sort());
+
 export function getConnectionsIssues(question: Question): string[] {
   const { columns, rows } = getConnectionsGrid(question.connectionsGrid);
   const groups = question.connectionsGroups ?? [];
@@ -89,8 +92,24 @@ export function getConnectionsIssues(question: Question): string[] {
   if (!Number.isInteger(required) || required < 1 || required > rows) issues.push(`Choose 1–${rows} connections needed to finish`);
   const allWords = groups.flatMap(group => group.words ?? []);
   if (allWords.length !== columns * rows || allWords.some(word => !word.trim())) issues.push(`Use exactly ${columns * rows} non-empty tiles`);
-  const words = allWords.map(word => word.trim().normalize("NFC").toLocaleLowerCase());
+  const words = allWords.map(normalizeTile);
   if (new Set(words).size !== words.length) issues.push("Every tile must be unique");
+  const correctCombinations = new Set(groups.map(group => tileCombinationKey(group.words ?? [])));
+  const configuredCombinations = new Set<string>();
+  for (const [index, { tiles, message }] of (question.connectionsGuessMessages ?? []).entries()) {
+    const label = `Wrong guess message ${index + 1}`;
+    const chosen = tiles.map(normalizeTile);
+    const key = tileCombinationKey(tiles);
+    if (chosen.length !== columns || new Set(chosen).size !== columns || chosen.some(tile => !tile || !words.includes(tile))) {
+      issues.push(`${label}: choose ${columns} different tiles from the puzzle`);
+    } else if (correctCombinations.has(key)) {
+      issues.push(`${label}: choose a combination that is incorrect`);
+    } else if (configuredCombinations.has(key)) {
+      issues.push(`${label}: this combination already has a message`);
+    }
+    if (!message.trim()) issues.push(`${label}: enter a message`);
+    configuredCombinations.add(key);
+  }
   const seconds = connectionsGuessSeconds(question);
   const mistakes = connectionsMistakeLimit(question);
   if (!Number.isInteger(seconds) || seconds < 0 || seconds > 3600) issues.push("Set guess time to 0–3600 seconds (0 means no timer)");
@@ -114,19 +133,27 @@ export function shuffleConnectionsOrder(order: number[], solved: number[] = [], 
 export function createConnectionsProgress(teamId: string, random = Math.random, grid?: ConnectionsGrid): ConnectionsProgress {
   const { columns, rows } = getConnectionsGrid(grid);
   const order = shuffleConnectionsOrder(Array.from({ length: columns * rows }, (_, index) => index), [], random, columns);
-  return { order, solved: [], mistakes: 0, attempts: [], pointsByTeam: {}, teamId, started: false, deadline: null, finished: false };
+  return { order, solved: [], mistakes: 0, attempts: [], pointsByTeam: {}, teamId, startingTeamId: teamId, started: false, deadline: null, finished: false };
+}
+
+// Older local drafts may have a paused countdown.
+export function resumeConnectionsTimer(progress: ConnectionsProgress, now: number): ConnectionsProgress {
+  if (progress.pausedRemainingMs === undefined || progress.finished) return progress;
+  const { pausedRemainingMs, ...running } = progress;
+  return { ...running, deadline: now + pausedRemainingMs };
 }
 
 export type ConnectionsAction = { type: "start" | "timeout" | "end" | "shuffle" } | { type: "guess"; tiles: number[] };
 
 export function advanceConnections(question: Question, previous: ConnectionsProgress, action: ConnectionsAction, teamOrder: string[], now: number, random = Math.random) {
-  if (previous.finished || getConnectionsIssues(question).length || !teamOrder.includes(previous.teamId)) return null;
+  if (previous.finished || previous.pausedRemainingMs !== undefined || getConnectionsIssues(question).length || !teamOrder.includes(previous.teamId)) return null;
   const { columns: groupSize, rows: groupCount } = getConnectionsGrid(question.connectionsGrid);
   const progress = { ...previous };
   const nextDeadline = () => connectionsGuessSeconds(question) > 0 ? now + connectionsGuessSeconds(question) * 1000 : null;
   let points = 0;
   let correct = false;
   if (action.type === "end") {
+    delete progress.guessMessage;
     progress.finished = true;
     progress.finishReason = "host";
   } else if (action.type === "start") {
@@ -142,6 +169,8 @@ export function advanceConnections(question: Question, previous: ConnectionsProg
       progress.order = shuffleConnectionsOrder(previous.order, previous.solved, random, groupSize);
       return { progress, points: 0, correct: false, awardedTeamId: previous.teamId };
     }
+    delete progress.guessMessage;
+    let oneAway = false;
     if (!expired && action.type === "guess") {
       const tiles = [...new Set(action.tiles)].sort((a, b) => a - b);
       if (tiles.length !== groupSize || tiles.some(tile => !Number.isInteger(tile) || tile < 0 || tile >= groupSize * groupCount || previous.solved.includes(Math.floor(tile / groupSize)))) return null;
@@ -159,8 +188,14 @@ export function advanceConnections(question: Question, previous: ConnectionsProg
         progress.feedback = `Connection found! +${points} points. Keep playing.`;
         if (progress.solved.length >= required) { progress.finished = true; progress.finishReason = "solved"; }
       } else {
-        const oneAway = tiles.some(tile => Math.floor(tile / groupSize) < groupCount && tiles.filter(other => Math.floor(other / groupSize) === Math.floor(tile / groupSize)).length === groupSize - 1);
+        oneAway = tiles.some(tile => Math.floor(tile / groupSize) < groupCount && tiles.filter(other => Math.floor(other / groupSize) === Math.floor(tile / groupSize)).length === groupSize - 1);
         progress.feedback = oneAway ? CONNECTIONS_NEAR_MISS : "Not a connection. That guess uses a mistake.";
+        if (question.connectionsGuessMessages?.length) {
+          const words = question.connectionsGroups!.flatMap(group => group.words);
+          const combination = tileCombinationKey(tiles.map(tile => words[tile]));
+          const match = question.connectionsGuessMessages.find(entry => tileCombinationKey(entry.tiles) === combination);
+          if (match) progress.guessMessage = match.message.trim();
+        }
       }
     } else {
       progress.feedback = "Time’s up! That uses a mistake.";
@@ -169,7 +204,7 @@ export function advanceConnections(question: Question, previous: ConnectionsProg
       progress.mistakes += 1;
       const limit = connectionsMistakeLimit(question);
       if (limit > 0 && progress.mistakes >= limit) { progress.finished = true; progress.finishReason = "mistakes"; }
-      else if (question.connectionsRotateOnMiss !== false) {
+      else if (!oneAway && question.connectionsRotateOnMiss !== false) {
         progress.teamId = teamOrder[(teamOrder.indexOf(previous.teamId) + 1) % teamOrder.length];
       }
     }

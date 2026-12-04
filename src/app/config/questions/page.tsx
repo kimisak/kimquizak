@@ -30,7 +30,7 @@ import {
 } from "@/lib/types";
 import { makeId } from "@/lib/defaultData";
 import { DEFAULT_SETTINGS, type BoardRevealRule, type BoardRevealRules, type HostMessage, type HostMessageRevealStyle } from "@/lib/settings";
-import { OWN_CATEGORY } from "@/lib/boardReveal";
+import { getBoardRevealEntries, OWN_CATEGORY } from "@/lib/boardReveal";
 import {
   createHostMessagePreviewRandom,
   getHostMessageRandomPoolIssues,
@@ -104,7 +104,7 @@ function RevealRuleEditor({ label, rule, categories, ownCategory, ownLabel, onCh
       >
         <option value="visible">Visible from start</option>
         <option value="category-complete" disabled={!canUseCategory}>{ownLabel ? "After this category is complete" : "After a category is complete"}</option>
-        <option value="board-complete">After the opening board is complete</option>
+        <option value="board-complete">After all other questions are played</option>
       </select>
       {rule?.when === "category-complete" && !ownLabel && (
         <select
@@ -118,6 +118,9 @@ function RevealRuleEditor({ label, rule, categories, ownCategory, ownLabel, onCh
       )}
       {ownLabel && rule?.when === "category-complete" && (
         <small className="question-reveal-rule-note">Only this final question stays hidden. It appears when the other questions in {ownCategory} have all been played.</small>
+      )}
+      {ownLabel && rule?.when === "board-complete" && (
+        <small className="question-reveal-rule-note">The board finale waits for category finales to be played too.</small>
       )}
     </div>
   );
@@ -2285,6 +2288,16 @@ export default function QuestionConfigPage() {
   );
   const finalCategory = Object.keys(settings.boardRevealRules?.categories ?? {})[0] ?? "";
   const finalMode = Object.keys(settings.boardRevealRules?.rows ?? {}).length ? "row" : finalCategory ? "category" : "none";
+  const revealLabels = useMemo(() => {
+    const labels = new Map<string, string>();
+    for (const { question, rules, waitsForBoard } of getBoardRevealEntries(questions, settings.boardRevealRules)) {
+      const waitsForCategory = rules.some(rule => rule.when === "category-complete");
+      if (waitsForCategory && waitsForBoard) labels.set(question.id, "After board + category");
+      else if (waitsForCategory) labels.set(question.id, "After category");
+      else if (waitsForBoard) labels.set(question.id, "After board");
+    }
+    return labels;
+  }, [questions, settings.boardRevealRules]);
   const setRevealRule = (scope: keyof BoardRevealRules, key: string, rule: BoardRevealRule | null) => {
     setSettings((previous) => {
       const scoped = scope === "categories" || scope === "rows"
@@ -2368,7 +2381,7 @@ export default function QuestionConfigPage() {
   const upsertQuestion = (
     category: string,
     points: PointValue,
-    updates: Partial<Question>,
+    updates: Partial<Question> | ((current: Question) => Partial<Question>),
   ) => {
     setQuestions((prev) => {
       const index = prev.findIndex(
@@ -2376,22 +2389,12 @@ export default function QuestionConfigPage() {
       );
       if (index >= 0) {
         const updated = [...prev];
-        updated[index] = { ...updated[index], ...updates };
+        const current = updated[index];
+        updated[index] = { ...current, ...(typeof updates === "function" ? updates(current) : updates) };
         return updated;
       }
-      return [
-        ...prev,
-        {
-          id: makeId("q"),
-          category,
-          points,
-          prompt: "",
-          answer: "",
-          answered: false,
-          type: "standard",
-          ...updates,
-        },
-      ];
+      const question: Question = { id: makeId("q"), category, points, prompt: "", answer: "", answered: false, type: "standard" };
+      return [...prev, { ...question, ...(typeof updates === "function" ? updates(question) : updates) }];
     });
   };
 
@@ -2771,7 +2774,7 @@ export default function QuestionConfigPage() {
 
           <div className="question-reveal-settings">
             <strong>Final board reveal</strong>
-            <small>Choose one expansion for the endgame. It appears when every opening-board question has been played.</small>
+            <small>Choose an endgame expansion. It appears after all playable questions outside the finale, including category finales.</small>
             <div className="question-final-mode" role="radiogroup" aria-label="Final board reveal">
               {([
                 ["none", "No expansion"],
@@ -2814,7 +2817,7 @@ export default function QuestionConfigPage() {
             )}
             <aside className="question-reveal-info">
               <strong>Want just one bonus question?</strong>
-              <span>Open that category’s final question and choose “After this category is complete,” or reveal it after the entire opening board. This hides one question—not a whole row.</span>
+              <span>Open a category’s final question to reveal that tile after its category or after all other questions have been played.</span>
             </aside>
           </div>
 
@@ -3175,6 +3178,7 @@ export default function QuestionConfigPage() {
                 const isExpanded = expandedQuestions.has(questionKey);
                 const questionType = (q?.type ?? "standard") as QuestionType;
                 const typeMeta = QUESTION_TYPE_META[questionType];
+                const revealLabel = q && revealLabels.get(q.id);
                 const grid = getConnectionsGrid(q?.connectionsGrid);
                 const summary = questionType === "connections" ? `${grid.columns} × ${grid.rows} · ${grid.columns * grid.rows} tiles` : questionType === "trivia" ? `${q?.triviaItems?.length ?? 0} questions · ${q?.triviaMode === "single" ? "one team" : "all teams"}` : questionType === "timeline"
                   ? `${getTimelineEvents(q).length} timeline events`
@@ -3332,7 +3336,7 @@ export default function QuestionConfigPage() {
                         className="question-card-toggle"
                         type="button"
                         aria-expanded={isExpanded}
-                        aria-label={`${isExpanded ? "Collapse" : "Open"} ${points} point ${typeMeta.label} question`}
+                        aria-label={`${isExpanded ? "Collapse" : "Open"} ${points} point ${typeMeta.label} question${revealLabel ? `, ${revealLabel}` : ""}`}
                         onClick={() => setExpandedQuestions((previous) => {
                           const next = new Set(previous);
                           if (next.has(questionKey)) next.delete(questionKey);
@@ -3348,6 +3352,7 @@ export default function QuestionConfigPage() {
                             <strong>{typeMeta.label}</strong>
                           </span>}
                           {!isExpanded && <span className="question-card-summary" title={summary}>{summary}</span>}
+                          {revealLabel && <span className="question-reveal-badge">{revealLabel}</span>}
                           <span className="question-card-status" title={questionIssues.join(" · ")}>
                             <span aria-hidden>{questionIssues.length ? "○" : "●"}</span>
                             {questionIssues.length ? `${questionIssues.length} left` : "Ready"}
@@ -3504,7 +3509,7 @@ export default function QuestionConfigPage() {
           </div>
         )}
       </div>
-      <QuestionOverview categories={categories} questions={questions} typeInfo={QUESTION_TYPE_META} />
+      <QuestionOverview categories={categories} questions={questions} typeInfo={QUESTION_TYPE_META} revealLabels={revealLabels} />
       <section className="backup-drawer question-backup-drawer" aria-label="Quiz backup and local data">
         <StorageBackupPanel />
       </section>

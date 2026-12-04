@@ -87,7 +87,7 @@ check the answers that earned points and review the total before choosing
 | **Trivia** | A sequence of questions for all teams or one selected team, followed by host review. Each participating team can earn up to the full tile value, based on its number of correct answers. |
 | **Challenge** | A host-authored task with an optional image and countdown or count-up timer. Set **Answers that earn points** to split the award across correct answers using the same scoring control as Standard. With one answer, the host marks the challenge completed or not completed. The timer does not award points automatically. |
 | **Joker high/low** | Guess higher or lower on configurable number columns. Correct and wrong guesses move the reward up or down a six-level ladder; finding the hidden Joker jumps to the top level. |
-| **Connections** | Find related groups on a 3×3, 3×4, or 4×4 board. The host chooses how many groups finish the round. Points are split across that target. Wrong guesses can pass play to the next team, and a guess with one wrong tile shows a brief **One away!** hint. [Rules and setup](docs/connections.md). |
+| **Connections** | Find related groups on a 3×3, 3×4, or 4×4 board. The host chooses how many groups finish the round. Points are split across that target. A **One away!** guess keeps the same team. Other wrong guesses can pass play to the next team. [Rules and setup](docs/connections.md). |
 
 In **Timeline** and **Sort**, missed cards go to the back of the deck when team rotation is on. With rotation off, the missed card is discarded, its share goes unawarded, and the same team continues.
 

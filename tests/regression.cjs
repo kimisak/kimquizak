@@ -609,6 +609,33 @@ test('final row, final category, and category bonus unlock only after their open
   assert.equal(getVisibleBoardQuestions(answered, bonus).length, 4);
 });
 
+test('a board finale waits for the category finale even when both are in the last row', () => {
+  const { getVisibleBoardQuestions } = projectLoader()('@/lib/boardReveal');
+  const questions = ['A', 'B'].flatMap(category => [100, 200].map(points => ({
+    id: category + points, category, points, prompt: 'Question', answer: 'Answer', answered: false,
+  })));
+  const categoryFinale = { when: 'category-complete', category: '__own_category__' };
+  const boardFinale = { when: 'board-complete' };
+  const visible = (rules, answered = []) => getVisibleBoardQuestions(
+    questions.map(question => ({ ...question, answered: answered.includes(question.id) })), rules,
+  ).map(question => question.id);
+
+  for (const rules of [
+    { questions: { A200: categoryFinale, B200: boardFinale } },
+    { rows: { 200: boardFinale }, questions: { A200: categoryFinale } },
+  ]) {
+    assert.deepEqual(visible(rules), ['A100', 'B100']);
+    assert.deepEqual(visible(rules, ['A100']), ['A100', 'A200', 'B100']);
+    assert.deepEqual(visible(rules, ['A100', 'B100']), ['A100', 'A200', 'B100']);
+    assert.deepEqual(visible(rules, ['A100', 'B100', 'A200']), ['A100', 'A200', 'B100', 'B200']);
+    assert.deepEqual(visible(rules, ['A100', 'A200']), ['A100', 'A200', 'B100']);
+  }
+
+  const bonusCategory = { categories: { B: boardFinale }, questions: { B200: categoryFinale } };
+  assert.deepEqual(visible(bonusCategory, ['A100', 'A200']), ['A100', 'A200', 'B100']);
+  assert.deepEqual(visible(bonusCategory, ['A100', 'A200', 'B100']), ['A100', 'A200', 'B100', 'B200']);
+});
+
 test('paid Text grid reveals consume the free allowance before lowering the question prize', () => {
   const { getTextGridRevealState } = projectLoader()('@/lib/textGridScoring');
   const question = { points:100, lyricsFreeReveals:2, lyricsRevealCost:35 };
@@ -845,15 +872,59 @@ test('Connections splits the exact pool, retains turns, and rejects duplicate or
   assert.equal(advanceConnections(q, state, { type:'guess', tiles:[3,2,1,0] }, order, 2100), null);
   state = advanceConnections(q, state, { type:'guess', tiles:[4,5,6,8] }, order, 3000).progress;
   assert.equal(state.feedback, "One away!");
-  assert.equal(state.teamId, 'b');
+  assert.equal(state.teamId, 'a');
   assert.equal(state.mistakes, 1);
+  assert.equal(state.deadline, 123000);
   assert.equal(advanceConnections(q, state, { type:'guess', tiles:[8,6,5,4] }, order, 4000), null);
+  state = advanceConnections(q, state, { type:'guess', tiles:[4,5,8,9] }, order, 4000).progress;
+  assert.equal(state.teamId, 'b');
+  assert.equal(state.mistakes, 2);
   for (const group of [1,2,3]) state = advanceConnections(q, state, { type:'guess', tiles:[0,1,2,3].map(tile => group*4+tile) }, order, 5000).progress;
   assert(state.finished);
   assert.equal(state.finishReason, 'solved');
   assert.deepEqual(state.pointsByTeam, { a:125, b:376 });
   assert.equal(state.deadline, null);
   assert.equal(advanceConnections(q, state, { type:'end' }, order, 5000), null);
+});
+
+test('Connections matches an authored wrong combination in any order, even on the last mistake', () => {
+  const { createConnectionsProgress, advanceConnections, getConnectionsIssues } = projectLoader()('@/lib/connections');
+  const q = connectionsQuestion({
+    connectionsGrid: '3x3',
+    connectionsGroups: connectionsQuestion().connectionsGroups.slice(0, 3).map(group => ({ ...group, words: group.words.slice(0, 3) })),
+    connectionsMistakeLimit: 1,
+    connectionsGuessMessages: [{ tiles: [' tile 1-0 ', 'Tile 0-1', 'TILE 0-0'], message: 'FELLESSKÅL' }],
+  });
+  assert.deepEqual(getConnectionsIssues(q), []);
+  const order = ['a', 'b'];
+  const started = advanceConnections(q, createConnectionsProgress('a', Math.random, q.connectionsGrid), { type:'start' }, order, 0).progress;
+  const result = advanceConnections(q, started, { type:'guess', tiles:[1,3,0] }, order, 1000);
+  assert.equal(result.correct, false);
+  assert.equal(result.points, 0);
+  assert.equal(result.progress.guessMessage, 'FELLESSKÅL');
+  assert.equal(result.progress.feedback, 'One away!');
+  assert.equal(result.progress.finishReason, 'mistakes');
+  const other = advanceConnections(q, started, { type:'guess', tiles:[0,3,6] }, order, 1000);
+  assert.equal(other.progress.guessMessage, undefined);
+  const validateTiles = tiles => getConnectionsIssues({ ...q, connectionsGuessMessages: [...q.connectionsGuessMessages, { tiles, message:'Other' }] });
+  assert(validateTiles(['Tile 0-2', 'Tile 0-1', 'Tile 0-0']).some(issue => issue.includes('incorrect')));
+  assert(validateTiles(['Tile 0-0', 'Tile 1-0', 'Tile 0-1']).some(issue => issue.includes('already has a message')));
+  assert(validateTiles(['Tile 0-0', 'Tile 1-0', 'Missing']).some(issue => issue.includes('from the puzzle')));
+});
+
+test('Connections restores a previously saved paused countdown', () => {
+  const { createConnectionsProgress, advanceConnections, resumeConnectionsTimer } = projectLoader()('@/lib/connections');
+  const q = connectionsQuestion();
+  const order = ['a', 'b'];
+  const started = advanceConnections(q, createConnectionsProgress('a'), { type:'start' }, order, 0).progress;
+  const paused = { ...started, deadline: null, pausedRemainingMs: 1000 };
+  assert.equal(advanceConnections(q, paused, { type:'timeout' }, order, 999999), null);
+  const resumed = resumeConnectionsTimer(JSON.parse(JSON.stringify(paused)), 200000);
+  assert.equal(resumed.deadline, 201000);
+  assert.equal(resumed.pausedRemainingMs, undefined);
+  assert.equal(advanceConnections(q, resumed, { type:'timeout' }, order, 200999), null);
+  const expired = resumeConnectionsTimer({ ...paused, pausedRemainingMs: 0 }, 200000);
+  assert.equal(advanceConnections(q, expired, { type:'timeout' }, order, 200000).progress.mistakes, 1);
 });
 
 test('Connections expires late guesses without points, resets each guess timer, and honors rollover off', () => {
@@ -881,7 +952,7 @@ test('Connections restores deadlines and progress, supports unlimited play, and 
   let state = advanceConnections(q, createConnectionsProgress('a'), { type:'start' }, ['a','b'], 0).progress;
   assert.equal(state.deadline, null);
   assert.equal(advanceConnections(q, state, { type:'timeout' }, ['a','b'], 9999999), null);
-  state = advanceConnections(q, state, { type:'guess', tiles:[0,1,2,4] }, ['a','b'], 9999999).progress;
+  state = advanceConnections(q, state, { type:'guess', tiles:[0,1,4,5] }, ['a','b'], 9999999).progress;
   assert.equal(state.teamId, 'b');
   assert(!state.finished);
   const restored = JSON.parse(JSON.stringify(state));
@@ -915,8 +986,10 @@ test('Smaller Connections grids validate group size and hint when exactly one ti
     assert.equal(act(state, { type: 'guess', tiles: [0, 1, 2, 3] }), undefined);
     state = act(state, { type: 'guess', tiles: [0, 3, 6] });
     assert.notEqual(state.feedback, 'One away!');
+    assert.equal(state.teamId, 'b');
     state = act(state, { type: 'guess', tiles: [0, 1, 3] });
     assert.equal(state.feedback, 'One away!');
+    assert.equal(state.teamId, 'b');
     state = act(state, { type: 'guess', tiles: [0, 1, 2] });
     const beforeShuffle = state.order;
     state = act(state, { type: 'shuffle' });
@@ -927,7 +1000,7 @@ test('Smaller Connections grids validate group size and hint when exactly one ti
       state = act(state, { type: 'guess', tiles: [row * 3, row * 3 + 1, row * 3 + 2] });
     }
     assert.equal(state.finishReason, 'solved');
-    assert.equal(state.pointsByTeam.a, question.points);
+    assert.equal(state.pointsByTeam.b, question.points);
   }
 });
 

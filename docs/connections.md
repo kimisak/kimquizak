@@ -25,11 +25,12 @@ The textbox expands to fit its content without an internal scrollbar. The names 
 
 - **Connections needed to finish:** defaults to all groups. Choose a lower target for a shorter round; unsolved connections reveal on the answer screen.
 - **Seconds per guess:** defaults to 120. Set to 0 to disable the timer. Disabled timers have no display or timer instructions during play.
+- **Wrong guess messages:** choose the tiles in an expected wrong guess and write a message such as “FELLESSKÅL”. Submitting those exact tiles in any order shows a brief **Baited** announcement in the center of the card. Any **One away!** hint or team handoff appears in the same announcement. The guess still uses a mistake.
 - **Shared mistake limit:** defaults to 4 for the whole round, across teams. Set to 0 for unlimited mistakes.
-- **Rollover after a wrong guess or timeout:** enabled by default. Turn it off to let the same team continue until the round ends.
+- **Rollover after a wrong guess or timeout:** enabled by default. A one-away guess still uses a mistake and the same team keeps playing. Other wrong guesses and timeouts pass play to the next team and show a **Next team** announcement. Turn rollover off to keep the same team for the whole round.
 - **End round:** the host can finish early and reveal the remaining connections. Earned points are kept.
 
-The timer is per guess, not a limit for the entire round. Each accepted correct guess, wrong guess, or timeout starts a fresh timer. Invalid or previously attempted combinations do not reset it. A timeout consumes one shared mistake, with the same rollover behavior as a wrong guess. A guess submitted at or after the deadline cannot earn points.
+The timer is per guess. Each accepted correct guess, wrong guess, or timeout starts a fresh timer. Invalid or previously attempted combinations do not reset it. A timeout consumes one shared mistake and passes the turn when rollover is enabled. A guess submitted at or after the deadline cannot earn points.
 
 Budget time for these rounds when planning an evening: with two minutes per guess and four mistakes, a round can approach fourteen minutes of guessing. Shorter timers make for brisker play. Nothing limits how many Connections questions a host can add to the board.
 
@@ -41,7 +42,7 @@ The round ends when the required number of connections is solved, the mistake li
 
 ## Saving and resuming
 
-Tile order, attempted combinations, solved groups, mistakes, team, scores, and the current deadline are saved. Closing or reloading does not restart the current guess's timer. If it expired while the round was closed, reopening consumes one mistake and starts the next guess; it does not charge additional unseen turns for the time away.
+Close an unfinished round with **×** or Escape to discard its guesses, timer, and points. Reopen the card to start over. Use **End round** to finish early and keep earned points. If you reload the page while the card is open, saved progress and the running deadline still apply.
 
 File backups and host cloud archives include the round's configuration and saved progress. **Reset game progress** clears it along with the other game results. Changes to puzzle content should be made before play; reset game progress before replaying an edited puzzle.
 

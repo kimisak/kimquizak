@@ -11,7 +11,7 @@ export function usePersistentQuestions() {
   const [questions, setQuestions] = useState<Question[]>([]);
   const [hydrated, setHydrated] = useState(false);
   const valueRef = useRef(questions);
-  const updatedRef = useRef(false);
+  const editVersionRef = useRef(0);
   const hydratedRef = useRef(false);
 
   const save = useCallback((next: Question[]) => {
@@ -25,7 +25,7 @@ export function usePersistentQuestions() {
   }, []);
 
   const update = useCallback<Dispatch<SetStateAction<Question[]>>>((action) => {
-    updatedRef.current = true;
+    editVersionRef.current += 1;
     const next = (typeof action === "function" ? action(valueRef.current) : action).map(migrateImageRevealQuestion);
     valueRef.current = next;
     setQuestions(next);
@@ -36,20 +36,22 @@ export function usePersistentQuestions() {
     let active = true;
     void readQuestions().then((stored) => {
       if (!active) return;
-      if (!updatedRef.current) {
+      if (editVersionRef.current === 0) {
         valueRef.current = stored;
         setQuestions(stored);
       }
       hydratedRef.current = true;
       setHydrated(true);
-      if (updatedRef.current) save(valueRef.current);
+      if (editVersionRef.current > 0) save(valueRef.current);
     }).catch((error) => console.error("Failed to load questions", error));
     return () => { active = false; };
   }, [save]);
 
   useEffect(() => {
     const refresh = () => {
+      const editVersion = editVersionRef.current;
       void readQuestions().then((stored) => {
+        if (editVersionRef.current !== editVersion) return;
         valueRef.current = stored;
         setQuestions(stored);
       }).catch((error) => console.error("Failed to refresh questions", error));
@@ -57,7 +59,7 @@ export function usePersistentQuestions() {
     const onStorage = (event: StorageEvent) => {
       if (event.key === "kimquizak_questions_v1" || event.key === "julebord_questions_v1") refresh();
     };
-    // Same-tab writes already update this hook's state. Other tabs use BroadcastChannel.
+    // A broadcast read may complete after a newer local edit.
     const channel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("kimquizak-questions") : null;
     channel?.addEventListener("message", refresh);
     window.addEventListener("storage", onStorage);

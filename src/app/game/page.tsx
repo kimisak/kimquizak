@@ -19,7 +19,7 @@ import {
   type JokerRound,
 } from "@/components/game/modals/JokerModal";
 import { ConnectionsModal } from "@/components/game/modals/ConnectionsModal";
-import { advanceConnections, createConnectionsProgress, getConnectionsGrid, type ConnectionsAction } from "@/lib/connections";
+import { advanceConnections, createConnectionsProgress, getConnectionsGrid, resumeConnectionsTimer, type ConnectionsAction } from "@/lib/connections";
 import type { ConnectionsProgress } from "@/lib/types";
 import { createMcqProgress, pickMcqOption, prepareMcqProgress } from "@/lib/mcq";
 import type { McqProgress } from "@/lib/types";
@@ -66,6 +66,7 @@ import { getVisibleBoardQuestions } from "@/lib/boardReveal";
 import { changeJokerLevel, getJokerLevelPoints, JOKER_MAX_LEVEL } from "@/lib/jokerScoring";
 
 type ActiveQuestion = Question & { category: string };
+const CONNECTIONS_GROUP_SCORE = " · Connections · Group found";
 type OrderingScoreResult = {
   teamId: string;
   teamName: string;
@@ -144,6 +145,7 @@ export default function GameBoardPage() {
   const [finaleDrumrollFinished, setFinaleDrumrollFinished] = useState(false);
   const [finalePodiumRevealCount, setFinalePodiumRevealCount] = useState(0);
   const connectionsProgressRef = useRef<ConnectionsProgress | null>(null);
+  const [connectionsTeamChanged, setConnectionsTeamChanged] = useState(false);
   const mcqProgressRef = useRef<McqProgress>(createMcqProgress());
   const markingQuestionRef = useRef<string | null>(null);
   const prevAnsweringTeamRef = useRef<string | null>(null);
@@ -493,7 +495,7 @@ export default function GameBoardPage() {
       const saved = turnState.connectionsProgress?.[question.id];
       const { columns, rows } = getConnectionsGrid(question.connectionsGrid);
       const progress = saved?.order.length === columns * rows
-        ? saved
+        ? resumeConnectionsTimer(saved, Date.now())
         : createConnectionsProgress(getBoardTeamId(), Math.random, question.connectionsGrid);
       connectionsProgressRef.current = progress;
       setTurnState(previous => ({ ...previous, connectionsProgress: { ...previous.connectionsProgress, [question.id]: progress } }));
@@ -639,6 +641,32 @@ export default function GameBoardPage() {
   };
 
   const dismissQuestion = (finalized = false) => {
+    if (activeQuestion?.type === "connections" && connectionsProgressRef.current) {
+      const progress = connectionsProgressRef.current;
+      connectionsProgressRef.current = null;
+      setConnectionsTeamChanged(false);
+      if (!progress.finished) {
+        const questionId = activeQuestion.id;
+        const startingIndex = activeTurnOrder.indexOf(progress.startingTeamId ?? "");
+        setTurnState(previous => {
+          const connectionsProgress = { ...previous.connectionsProgress };
+          delete connectionsProgress[questionId];
+          return {
+            ...previous,
+            connectionsProgress,
+            boardIndex: startingIndex >= 0 ? startingIndex : previous.boardIndex,
+          };
+        });
+        if (Object.keys(progress.pointsByTeam).length) {
+          setTeams(previous => previous.map(team => {
+            const points = progress.pointsByTeam[team.id];
+            return points ? { ...team, score: team.score - points } : team;
+          }));
+          setScoreHistory(previous => previous.filter(entry =>
+            entry.questionId !== questionId || !entry.reason.endsWith(CONNECTIONS_GROUP_SCORE)));
+        }
+      }
+    }
     if (activeQuestion?.type === "imageReveal" && !activeQuestion.answered && !finalized) {
       const questionId = activeQuestion.id;
       setTurnState(previous => {
@@ -876,6 +904,16 @@ export default function GameBoardPage() {
     setScoreHistory((previous) =>
       previous.filter((entry) => entry.id !== transactionId),
     );
+    const questionId = transaction.questionId;
+    if (questionId && transaction.reason.endsWith(CONNECTIONS_GROUP_SCORE)) {
+      setTurnState(previous => {
+        const progress = previous.connectionsProgress?.[questionId];
+        if (!progress || progress.finished) return previous;
+        const pointsByTeam = { ...progress.pointsByTeam };
+        pointsByTeam[transaction.teamId] = Math.max(0, (pointsByTeam[transaction.teamId] ?? 0) - transaction.delta);
+        return { ...previous, connectionsProgress: { ...previous.connectionsProgress, [questionId]: { ...progress, pointsByTeam } } };
+      });
+    }
   };
 
   const awardTrivia = (marks: TriviaMarks, reviewed: string[], selectedTeamId?: string) => {
@@ -1078,10 +1116,11 @@ export default function GameBoardPage() {
     const result = advanceConnections(activeQuestion, connectionsProgressRef.current, action, order, Date.now());
     if (!result) return;
     const { progress, correct, points, awardedTeamId } = result;
+    setConnectionsTeamChanged(progress.teamId !== connectionsProgressRef.current.teamId);
     connectionsProgressRef.current = progress;
     if (correct) {
       playSuccessChime();
-      applyScoreChange(awardedTeamId, points, `${activeQuestion.category} · Connections · Group found`, activeQuestion.id);
+      applyScoreChange(awardedTeamId, points, `${activeQuestion.category}${CONNECTIONS_GROUP_SCORE}`, activeQuestion.id);
     } else if (action.type === "guess" || action.type === "timeout") playDownbeat();
     setTurnState(previous => ({ ...previous,
       connectionsProgress: { ...previous.connectionsProgress, [activeQuestion.id]: progress },
@@ -1277,7 +1316,7 @@ export default function GameBoardPage() {
       const progress = turnState.connectionsProgress?.[activeQuestion.id];
       if (!progress) return null;
       return <ConnectionsModal key={activeQuestion.id} question={modalQuestion} progress={progress} teams={teams}
-        onAction={handleConnectionsAction} onContinue={closeModal} />;
+        teamChanged={connectionsTeamChanged} onAction={handleConnectionsAction} onContinue={closeModal} />;
     }
     if (activeQuestion.type === "mcq") {
       const progress = turnState.mcqProgress?.[activeQuestion.id] ?? createMcqProgress();

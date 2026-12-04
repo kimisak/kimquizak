@@ -20,33 +20,40 @@ export function getQuestionRevealRules(
     : questionRule;
   const candidates: Array<BoardRevealRule | undefined> = [
     finalCategory === question.category ? { when: "board-complete" } : undefined,
-    hasFinalRow && question.points === finalRowPoints ? { when: "board-complete" } : undefined,
+    hasFinalRow && question.points === finalRowPoints && normalizedQuestionRule?.when !== "category-complete"
+      ? { when: "board-complete" } : undefined,
     normalizedQuestionRule,
   ];
   return candidates.filter((rule): rule is BoardRevealRule => Boolean(rule));
 }
 
-/** Unlock checks use the original, non-hidden clues so a reveal cannot hide itself again. */
-export function getVisibleBoardQuestions(questions: Question[], config?: BoardRevealRules): Question[] {
+export function getBoardRevealEntries(questions: Question[], config?: BoardRevealRules) {
   const finalRowPoints = Math.max(0, ...questions.map((question) => question.points));
   const finalCategoryPoints = new Map<string, number>();
   questions.forEach((question) => finalCategoryPoints.set(
     question.category,
     Math.max(question.points, finalCategoryPoints.get(question.category) ?? 0),
   ));
-  const openingQuestions = questions.filter((question) => getQuestionRevealRules(question, config, finalRowPoints, finalCategoryPoints).length === 0);
-  const openingPlayable = openingQuestions.filter(isQuestionReady);
-  const boardComplete = openingPlayable.length > 0 && openingPlayable.every((question) => question.answered);
-  const categoryComplete = new Map<string, boolean>();
+  return questions.map(question => {
+    const rules = getQuestionRevealRules(question, config, finalRowPoints, finalCategoryPoints);
+    const waitsForBoard = rules.some(rule => rule.when === "board-complete");
+    return { question, rules, waitsForBoard };
+  });
+}
 
-  for (const question of openingPlayable) {
-    if (!categoryComplete.has(question.category)) categoryComplete.set(question.category, true);
-    if (!question.answered) categoryComplete.set(question.category, false);
-  }
+/** Board finales wait for every playable question outside the board finale. */
+export function getVisibleBoardQuestions(questions: Question[], config?: BoardRevealRules): Question[] {
+  const entries = getBoardRevealEntries(questions, config);
+  const playable = entries.filter(entry => isQuestionReady(entry.question));
+  const beforeBoardFinale = playable.filter(entry => !entry.waitsForBoard);
+  const boardComplete = beforeBoardFinale.length > 0 && beforeBoardFinale.every(entry => entry.question.answered);
 
-  return questions.filter((question) => getQuestionRevealRules(question, config, finalRowPoints, finalCategoryPoints).every((rule) => {
+  return entries.filter(({ question, rules, waitsForBoard }) => rules.every(rule => {
     if (rule.when === "board-complete") return boardComplete;
     const source = rule.category === OWN_CATEGORY ? question.category : rule.category;
-    return categoryComplete.get(source) === true;
-  }));
+    // A question outside the board finale cannot depend on a tile in that finale.
+    const candidates = waitsForBoard ? playable : beforeBoardFinale;
+    const prerequisites = candidates.filter(entry => entry.question.category === source && entry.question.id !== question.id);
+    return prerequisites.every(entry => entry.question.answered);
+  })).map(entry => entry.question);
 }
