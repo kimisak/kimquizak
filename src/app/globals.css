@@ -47,6 +47,9 @@
 * { box-sizing: border-box; }
 .team-animal-icon { display:inline-block; width:1.25em; height:1.25em; max-width:none; object-fit:contain; vertical-align:middle; flex-shrink:0; pointer-events:none; user-select:none; }
 html { max-width: 100%; overflow-x: clip; background: var(--night); }
+@media (display-mode: fullscreen) {
+  html:has(.game-page) { scrollbar-width: none; }
+}
 
 body {
   margin: 0;
