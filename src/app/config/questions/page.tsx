@@ -2177,7 +2177,7 @@ const ACTIVE_CATEGORY_STORAGE_KEY = "kimquizak_question_editor_category_v1";
 const EDITOR_SECTIONS_STORAGE_KEY = "kimquizak_question_editor_sections_v1";
 
 export default function QuestionConfigPage() {
-  const [settings, setSettings] = useSettings();
+  const [settings, setSettings, settingsHydrated] = useSettings();
   const [questions, setQuestions, questionsHydrated] = usePersistentQuestions();
   const [newCategory, setNewCategory] = useState("");
   const [categoryNames, setCategoryNames] = useState<Record<string, string>>({});
@@ -2329,6 +2329,8 @@ export default function QuestionConfigPage() {
   };
 
   useEffect(() => {
+    // Settings can load before IndexedDB, when the in-memory question list is still empty.
+    if (!settingsHydrated || !questionsHydrated) return;
     const finalQuestionIds = new Set(categories.map((category) =>
       questions.filter((question) => question.category === category)
         .sort((first, second) => second.points - first.points)[0]?.id,
@@ -2344,7 +2346,7 @@ export default function QuestionConfigPage() {
       ...previous,
       boardRevealRules: { ...previous.boardRevealRules, questions: cleaned },
     }));
-  }, [categories, questions, setSettings, settings.boardRevealRules?.questions]);
+  }, [categories, questions, questionsHydrated, setSettings, settings.boardRevealRules?.questions, settingsHydrated]);
 
   useEffect(() => {
     setCategoryNames((prev) => {
