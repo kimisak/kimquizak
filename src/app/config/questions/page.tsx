@@ -707,7 +707,7 @@ const McqFields = React.memo(function McqFields({
           />
           <span>
             <strong>Shuffle answers when opened</strong>
-            <small>The saved answer order stays easy to edit. Players see a stable randomized order for the entire attempt.</small>
+            <small>Answers reshuffle each time the card opens. Picks and points carry over when you reopen it.</small>
           </span>
         </label>
         <label>

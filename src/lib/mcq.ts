@@ -22,13 +22,13 @@ export function createMcqProgress(): McqProgress {
   return { found: [], eliminated: [], pointsByTeam: {}, finished: false };
 }
 
-export function createMcqOptionOrder(optionCount: number, random: () => number = Math.random) {
+export function createMcqOptionOrder(optionCount: number, random: () => number = Math.random, previousOrder?: readonly number[]) {
   const order = Array.from({ length: Math.max(0, optionCount) }, (_, index) => index);
   for (let index = order.length - 1; index > 0; index -= 1) {
     const target = Math.max(0, Math.min(index, Math.floor(random() * (index + 1))));
     [order[index], order[target]] = [order[target], order[index]];
   }
-  if (order.length > 1 && order.every((value, index) => value === index)) {
+  if (order.length > 1 && order.every((value, index) => value === (previousOrder?.[index] ?? index))) {
     order.push(order.shift()!);
   }
   return order;
@@ -49,10 +49,9 @@ export function getMcqOptionOrder(question: Question, progress: McqProgress) {
 export function prepareMcqProgress(question: Question, progress: McqProgress, random: () => number = Math.random): McqProgress {
   if (!question.mcqShuffleOptions) return progress;
   const storedOrder = getMcqOptionOrder(question, progress);
-  if (storedOrder === progress.optionOrder) return progress;
   return {
     ...progress,
-    optionOrder: createMcqOptionOrder(Math.min(question.mcqOptions?.length ?? 0, MCQ_MAX_OPTIONS), random),
+    optionOrder: createMcqOptionOrder(storedOrder.length, random, storedOrder),
   };
 }
 

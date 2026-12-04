@@ -722,20 +722,28 @@ test('multiple choice accepts 2–12 complete options and validates the correct 
   for (const length of [0, 1, 13]) assert(getQuestionIssues({ ...base, mcqOptions: Array(length).fill('Answer'), mcqCorrectIndex: 0 }).length);
 });
 
-test('multiple choice shuffle keeps a stable permutation tied to source answer indexes', () => {
+test('multiple choice reshuffles on each opening and preserves progress by source answer index', () => {
   const { createMcqProgress, getMcqOptionOrder, prepareMcqProgress, pickMcqOption } = projectLoader()('@/lib/mcq');
   const question = { type:'mcq', points:300, mcqShuffleOptions:true, mcqOptions:['A','B','C','D'], mcqCorrectIndexes:[2,3], mcqRequiredCorrect:2, mcqRotateOnMiss:true };
   const prepared = prepareMcqProgress(question, createMcqProgress(), () => 0);
   assert.deepEqual([...prepared.optionOrder].sort((a,b)=>a-b), [0,1,2,3]);
   assert.notDeepEqual(prepared.optionOrder, [0,1,2,3]);
-  assert.strictEqual(prepareMcqProgress(question, prepared, () => .9), prepared, 'Reopening keeps the attempt order');
+  assert.notDeepEqual(prepareMcqProgress(question, prepared, () => 0).optionOrder, prepared.optionOrder);
   assert.deepEqual(getMcqOptionOrder(question, prepared), prepared.optionOrder);
   const hit = pickMcqOption(question, prepared, 3, 'team-a');
   assert.deepEqual(getMcqOptionOrder(question, hit.progress), prepared.optionOrder, 'Correct picks keep the displayed order');
   const miss = pickMcqOption(question, hit.progress, 0, 'team-a');
   assert.deepEqual(getMcqOptionOrder(question, miss.progress), prepared.optionOrder, 'Misses and rollover keep the displayed order');
   const restored = JSON.parse(JSON.stringify(miss.progress));
-  assert.strictEqual(prepareMcqProgress(question, restored, () => .9), restored, 'Reloading a started round keeps its order');
+  const reopened = prepareMcqProgress(question, restored, () => 0);
+  assert.notDeepEqual(reopened.optionOrder, restored.optionOrder);
+  assert.deepEqual({ ...reopened, optionOrder: restored.optionOrder }, restored);
+  const twoOptions = { ...question, mcqOptions:['A','B'] };
+  const first = prepareMcqProgress(twoOptions, createMcqProgress(), () => 0);
+  const second = prepareMcqProgress(twoOptions, first, () => 0);
+  assert.deepEqual(first.optionOrder, [1,0]);
+  assert.deepEqual(second.optionOrder, [0,1]);
+  assert.strictEqual(prepareMcqProgress({...question,mcqShuffleOptions:false}, prepared), prepared);
   assert.notDeepEqual(prepareMcqProgress(question, createMcqProgress(), () => .5).optionOrder, prepared.optionOrder, 'A new round can get a new order');
   assert.deepEqual(getMcqOptionOrder({...question,mcqShuffleOptions:false}, prepared), [0,1,2,3]);
   const resized = prepareMcqProgress({...question,mcqOptions:['A','B','C']}, prepared, () => .5);
