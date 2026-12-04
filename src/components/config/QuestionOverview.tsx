@@ -93,34 +93,38 @@ export const QuestionOverview = memo(function QuestionOverview({ categories, que
         <table className="question-overview-table" aria-label="Board overview">
           <thead>
             <tr>
-              <th scope="col">Category</th>
-              {pointValues.map(points => <th key={points} scope="col">{points} pts</th>)}
+              <th scope="col">Points</th>
+              {categories.map(category => {
+                const slots = categorySlots.get(category);
+                const typeCount = new Set(Array.from(slots?.values() ?? [], question => question.type ?? "standard")).size;
+                return (
+                  <th key={category} scope="col">
+                    {category}<small>{typeCount} {typeCount === 1 ? "type" : "types"}</small>
+                  </th>
+                );
+              })}
             </tr>
           </thead>
           <tbody>
-            {categories.map(category => {
-              const slots = categorySlots.get(category);
-              const typeCount = new Set(Array.from(slots?.values() ?? [], question => question.type ?? "standard")).size;
-              return (
-                <tr key={category}>
-                  <th scope="row">{category}<small>{typeCount} {typeCount === 1 ? "type" : "types"}</small></th>
-                  {pointValues.map(points => {
-                    const question = slots?.get(points);
-                    if (!question) return <td key={points} aria-label="Empty slot">—</td>;
-                    const info = typeInfo[question.type ?? "standard"];
-                    const details = describeOptions(question, pointValues);
-                    return (
-                      <td key={points}>
-                        <span className="question-overview-type" style={{ "--overview-accent": info.accent } as CSSProperties}>
-                          {info.label}
-                        </span>
-                        {details && <small>{details}</small>}
-                      </td>
-                    );
-                  })}
-                </tr>
-              );
-            })}
+            {pointValues.map(points => (
+              <tr key={points}>
+                <th scope="row">{points} pts</th>
+                {categories.map(category => {
+                  const question = categorySlots.get(category)?.get(points);
+                  if (!question) return <td key={category} aria-label="Empty slot">—</td>;
+                  const info = typeInfo[question.type ?? "standard"];
+                  const details = describeOptions(question, pointValues);
+                  return (
+                    <td key={category}>
+                      <span className="question-overview-type" style={{ "--overview-accent": info.accent } as CSSProperties}>
+                        {info.label}
+                      </span>
+                      {details && <small>{details}</small>}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>

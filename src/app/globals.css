@@ -343,6 +343,7 @@ select.input option { background: var(--cream); color: var(--cocoa); }
 .question-overview-table { width: 100%; border-collapse: collapse; text-align: left; font-size: .84rem; }
 .question-overview-table th, .question-overview-table td { min-width: 108px; padding: 8px 11px; border-bottom: 1px solid rgba(234,208,141,.15); vertical-align: top; }
 .question-overview-table th { overflow-wrap: anywhere; }
+.question-overview-table th:first-child { width: 1%; min-width: 0; white-space: nowrap; }
 .question-overview-table thead { background: rgba(0,0,0,.19); }
 .question-overview-table tr:last-child td, .question-overview-table tbody tr:last-child th { border-bottom: 0; }
 .question-overview-table tbody tr:nth-child(even) { background: rgba(0,0,0,.09); }
