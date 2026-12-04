@@ -4,11 +4,13 @@ import Link from "next/link";
 import { useLayoutEffect } from "react";
 import { usePathname } from "next/navigation";
 import { useSettings } from "@/hooks/useSettings";
+import { useLiveMode } from "@/hooks/useLiveMode";
 import { getThemeById } from "@/lib/defaultData";
 import { DEFAULT_SETTINGS, SETTINGS_STORAGE_KEY } from "@/lib/settings";
 
 export function AppHeader() {
   const pathname = usePathname();
+  const [liveMode] = useLiveMode();
   const [settings, , settingsHydrated] = useSettings();
   const isHome = pathname === "/";
   const isGame = pathname === "/game";
@@ -48,6 +50,14 @@ export function AppHeader() {
       <nav className="site-nav" aria-label="Primary navigation">
         {navItems.map((item) => {
           const active = pathname === item.href;
+          if (liveMode && item.href === "/config/questions") {
+            return (
+              <a key={item.href} role="link" aria-disabled="true" title="Turn off Live mode in Play to open Questions">
+                <span>{item.number}</span>
+                {item.label}
+              </a>
+            );
+          }
           return (
             <Link key={item.href} href={item.href} className={active ? "active" : ""} aria-current={active ? "page" : undefined}>
               <span>{item.number}</span>

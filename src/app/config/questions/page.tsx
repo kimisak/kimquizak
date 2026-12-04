@@ -44,6 +44,7 @@ import { HostMessageRichText } from "@/components/game/HostMessageRichText";
 import { HostMessageOverlay } from "@/components/game/HostMessageOverlay";
 import { buildYouTubeEmbedUrl, getYouTubeStartSeconds } from "@/lib/youtube";
 import { getAudioReplayMode, getAudioReplayValue } from "@/lib/audioScoring";
+import { getTextGridRevealState } from "@/lib/textGridScoring";
 import { extractEmbedUrl } from "@/lib/embed";
 import { DEFAULT_GEO_STAGE_BANDS_KM, getGeoExploreValue, getGeoStageBands, isGoogleMapsShortLink, parseStreetViewSource } from "@/lib/geoguesser";
 import { StreetViewPicker } from "@/components/config/StreetViewPicker";
@@ -1225,6 +1226,10 @@ const LyricsFields = React.memo(function LyricsFields(props: FieldProps) {
     startSeconds: answerVideoStart,
   });
   const configuredTileCount = lyrics.split(/\r?\n/).filter((line) => line.trim()).length;
+  const paidReveals = q?.lyricsPlayStyle === "paid-reveals";
+  const { freeReveals, costPerTile } = getTextGridRevealState({ ...q, points }, configuredTileCount);
+  const paidTileCount = configuredTileCount - freeReveals;
+  const suggestedCost = paidTileCount > 0 ? Math.ceil(points / paidTileCount) : null;
   const randomPassTileCount = configuredTileCount > 0
     ? Math.max(1, Math.round(configuredTileCount * 0.4))
     : 0;
@@ -1384,7 +1389,46 @@ const LyricsFields = React.memo(function LyricsFields(props: FieldProps) {
       <div style={{ marginTop: "6px", color: "var(--muted)", fontSize: "0.9rem" }}>
         {configuredTileCount} {configuredTileCount === 1 ? "tile" : "tiles"}. Each non-empty line becomes one clickable tile.
       </div>
-      <div className="question-text-grid-pass-info">
+      <label className="label" style={{ marginTop: "8px" }}>
+        Text grid playstyle
+        <select className="input" value={paidReveals ? "paid-reveals" : "pass-tiles"}
+          onChange={event => upsertQuestion(category, points, {
+            lyricsPlayStyle: event.target.value === "paid-reveals" ? "paid-reveals" : "pass-tiles",
+          })}>
+          <option value="pass-tiles">Beat for Beat (red pass tiles)</option>
+          <option value="paid-reveals">Free and paid reveals</option>
+        </select>
+      </label>
+      {paidReveals ? (
+        <>
+          <label className="label" style={{ marginTop: "8px" }}>
+            Free tile reveals
+            <input className="input" type="number" min={0} max={configuredTileCount} step={1} value={freeReveals}
+              onChange={event => upsertQuestion(category, points, {
+                lyricsFreeReveals: Math.max(0, Math.min(configuredTileCount, Math.round(event.target.valueAsNumber) || 0)),
+              })} />
+          </label>
+          <label className="label" style={{ marginTop: "8px" }}>
+            Points per extra tile
+            <input className="input" type="number" min={1} max={points} step={1} value={costPerTile}
+              onChange={event => upsertQuestion(category, points, {
+                lyricsRevealCost: Math.max(1, Math.min(points, Math.round(event.target.valueAsNumber) || 1)),
+              })} />
+          </label>
+          {suggestedCost !== null && (
+            <div style={{ marginTop: "8px" }}>
+              <button className="button secondary compact" type="button" disabled={costPerTile === suggestedCost}
+                onClick={() => upsertQuestion(category, points, { lyricsRevealCost: suggestedCost })}>
+                Use suggested cost · {suggestedCost} pts
+              </button>
+              <p className="muted" style={{ margin: "4px 0", fontSize: ".85rem" }}>
+                {points} points ÷ {paidTileCount} paid {paidTileCount === 1 ? "tile" : "tiles"}, rounded up. The prize reaches 0 by the final reveal.
+              </p>
+            </div>
+          )}
+          <p className="muted">The same team keeps playing. Extra reveals reduce the question’s prize to a minimum of 0 points.</p>
+        </>
+      ) : <div className="question-text-grid-pass-info">
         <span aria-hidden>✦</span>
         <div>
           <strong>Cranberry pass tiles are randomly selected</strong>
@@ -1397,7 +1441,7 @@ const LyricsFields = React.memo(function LyricsFields(props: FieldProps) {
               : "Add words above to see how many random pass tiles will be used."}
           </small>
         </div>
-      </div>
+      </div>}
       <label className="label" style={{ marginTop: "8px" }}>
         Answer
       </label>

@@ -87,6 +87,9 @@ export type Question = {
   imageRevealFocusY?: number;
   imageRevealStageFocus?: Array<{ x: number; y: number } | null>;
   lyricsSegments?: string[];
+  lyricsPlayStyle?: "pass-tiles" | "paid-reveals";
+  lyricsFreeReveals?: number;
+  lyricsRevealCost?: number;
   lyricsInfoText?: string | null;
   mapEmbedUrl?: string | null;
   answerLocationLabel?: string | null;
@@ -223,6 +226,7 @@ export type TurnState = {
   audioPlaybackCounts?: Record<string, number>;
   audioReplayValues?: Record<string, number>;
   imageRevealProgress?: Record<string, ImageRevealProgress>;
+  lyricsRevealProgress?: Record<string, { teamId: string; revealed: number[] }>;
   mcqProgress?: Record<string, McqProgress>;
   connectionsProgress?: Record<string, ConnectionsProgress>;
   scoresHidden?: boolean;

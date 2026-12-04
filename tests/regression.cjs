@@ -609,6 +609,20 @@ test('final row, final category, and category bonus unlock only after their open
   assert.equal(getVisibleBoardQuestions(answered, bonus).length, 4);
 });
 
+test('paid Text grid reveals consume the free allowance before lowering the question prize', () => {
+  const { getTextGridRevealState } = projectLoader()('@/lib/textGridScoring');
+  const question = { points:100, lyricsFreeReveals:2, lyricsRevealCost:35 };
+  assert.deepEqual(getTextGridRevealState(question, 6, 1), {
+    freeReveals:2, costPerTile:35, freeRemaining:1, remainingPoints:100, nextCost:0,
+  });
+  assert.equal(getTextGridRevealState(question, 6, 2).nextCost, 35);
+  assert.equal(getTextGridRevealState(question, 6, 3).remainingPoints, 65);
+  assert.equal(getTextGridRevealState(question, 6, 4).nextCost, 30);
+  assert.equal(getTextGridRevealState(question, 6, 6).remainingPoints, 0);
+  assert.equal(getTextGridRevealState({ ...question, lyricsFreeReveals:9 }, 2, 2).remainingPoints, 100);
+  assert.equal(getTextGridRevealState({ ...question, lyricsFreeReveals:0 }, 2, 0).nextCost, 35);
+});
+
 test('audio replay uses the next available tier and preserves the consumed payout', () => {
   const { getAudioReplayMode, getAudioReplayValue, getAudioAvailablePoints } = projectLoader()('@/lib/audioScoring');
   assert.equal(getAudioReplayMode(), 'off');

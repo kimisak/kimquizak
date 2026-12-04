@@ -36,9 +36,11 @@ import { useFinaleSoundtrack } from "@/hooks/useFinaleSoundtrack";
 import { usePersistentState } from "@/hooks/usePersistentState";
 import { usePersistentQuestions } from "@/hooks/usePersistentQuestions";
 import { useSettings } from "@/hooks/useSettings";
+import { useLiveMode } from "@/hooks/useLiveMode";
 import { useHostProfile } from "@/hooks/useHostProfile";
 import { useTurnState } from "@/hooks/useTurnState";
 import { generateRedPattern, shuffle } from "@/lib/redPattern";
+import { getTextGridRevealState } from "@/lib/textGridScoring";
 import {
   LEGACY_TEAM_STORAGE_KEY,
   SCORE_HISTORY_STORAGE_KEY,
@@ -75,6 +77,7 @@ type OrderingScoreResult = {
 };
 
 export default function GameBoardPage() {
+  const [liveMode, toggleLiveMode] = useLiveMode();
   const [settings, , settingsHydrated] = useSettings();
   const [hostProfile, , hostHydrated] = useHostProfile();
   const {
@@ -344,10 +347,18 @@ export default function GameBoardPage() {
     activeTurnOrder.length > 0
       ? activeTurnOrder[boardTurnIndex % activeTurnOrder.length]
       : "";
-  const getLyricsTeamId = () =>
-    activeTurnOrder.length > 0
+  const paidLyrics = activeQuestion?.type === "lyrics" && activeQuestion.lyricsPlayStyle === "paid-reveals";
+  const lyricsTileCount = activeQuestion?.lyricsSegments?.length ?? 0;
+  const paidLyricsProgress = paidLyrics ? turnState.lyricsRevealProgress?.[activeQuestion.id] : undefined;
+  const getLyricsTeamId = () => {
+    if (paidLyrics) {
+      const savedTeamId = paidLyricsProgress?.teamId;
+      return savedTeamId && teams.some(team => team.id === savedTeamId) ? savedTeamId : getBoardTeamId();
+    }
+    return activeTurnOrder.length > 0
       ? activeTurnOrder[lyricsTurnIndex % activeTurnOrder.length]
       : "";
+  };
 
   const displayTeamId =
     activeQuestion?.type === "lyrics" ? getLyricsTeamId() : getBoardTeamId();
@@ -362,10 +373,10 @@ export default function GameBoardPage() {
   const answeringTeamColor = answeringTeam ? getTeamAccent(answeringTeam).base : "#3e7959";
   const answeringTeamEmoji = answeringTeam?.badgeEmoji || "⭐️";
 
-  const allLyricsRevealed =
-    (activeQuestion?.lyricsSegments?.length ?? 0) > 0 &&
-    lyricsRevealed.length === (activeQuestion?.lyricsSegments?.length ?? 0) &&
-    lyricsRevealed.every(Boolean);
+  const visibleLyrics = paidLyrics
+    ? Array.from({ length: lyricsTileCount }, (_, index) => paidLyricsProgress?.revealed.includes(index) ?? false)
+    : lyricsRevealed;
+  const allLyricsRevealed = lyricsTileCount > 0 && visibleLyrics.length === lyricsTileCount && visibleLyrics.every(Boolean);
 
   const isRedLyric = (idx: number) =>
     activeQuestion?.type === "lyrics" && lyricsPattern.includes(idx);
@@ -503,7 +514,10 @@ export default function GameBoardPage() {
     setJokerProgress(null);
     resetOrderingState();
     let normalized = question;
-    if (question.type === "lyrics") {
+    if (question.type === "lyrics" && question.lyricsPlayStyle === "paid-reveals") {
+      normalized = { ...question, lyricsSegments: question.lyricsSegments?.filter(line => line.trim()) };
+      setLyricsPattern([]);
+    } else if (question.type === "lyrics") {
       const pattern = generateRedPattern(question.lyricsSegments?.length ?? 0);
       normalized = { ...question, lyricsRedPattern: pattern };
       setLyricsPattern(pattern);
@@ -693,7 +707,27 @@ export default function GameBoardPage() {
     };
   }, [activeQuestion]);
 
+  const revealPaidLyrics = (indexes: number[]) => {
+    if (!activeQuestion || !paidLyrics || showAnswer) return;
+    const questionId = activeQuestion.id;
+    const teamId = getLyricsTeamId();
+    if (!teamId) return;
+    setTurnState(previous => {
+      const saved = previous.lyricsRevealProgress?.[questionId];
+      const revealed = [...new Set([...(saved?.revealed ?? []), ...indexes])];
+      if (revealed.length === saved?.revealed.length) return previous;
+      return {
+        ...previous,
+        lyricsRevealProgress: { ...previous.lyricsRevealProgress, [questionId]: { teamId, revealed } },
+      };
+    });
+  };
+
   const handleRevealLine = (idx: number) => {
+    if (paidLyrics) {
+      revealPaidLyrics([idx]);
+      return;
+    }
     setLyricsRevealed((prev) => {
       if (prev[idx]) return prev;
       const next = [...prev];
@@ -915,7 +949,9 @@ export default function GameBoardPage() {
       ? stageResult ? Math.max(0, stageResult.points) : Math.max(0, geoPotential)
       : activeQuestion.type === "imageReveal"
         ? turnState.imageRevealProgress?.[activeQuestion.id]?.points ?? basePoints
-        : partialAward?.points ?? audioPointLimit;
+        : paidLyrics
+          ? getTextGridRevealState(activeQuestion, lyricsTileCount, visibleLyrics.filter(Boolean).length).remainingPoints
+          : partialAward?.points ?? audioPointLimit;
 
     if (teamIdToScore && correct && rewardPoints > 0) {
       applyScoreChange(
@@ -1187,14 +1223,13 @@ export default function GameBoardPage() {
       return (
         <LyricsModal
           question={modalQuestion}
-          lyricsRevealed={lyricsRevealed}
+          lyricsRevealed={visibleLyrics}
           isRed={isRedLyric}
           onRevealLine={handleRevealLine}
-          onRevealAll={() =>
-            setLyricsRevealed(
-              new Array(activeQuestion.lyricsSegments?.length ?? 0).fill(true),
-            )
-          }
+          onRevealAll={() => {
+            if (paidLyrics) revealPaidLyrics(Array.from({ length: lyricsTileCount }, (_, index) => index));
+            else setLyricsRevealed(new Array(lyricsTileCount).fill(true));
+          }}
           allRevealed={allLyricsRevealed}
           onRevealAnswer={() => setShowAnswer(true)}
           showAnswer={showAnswer}
@@ -1206,7 +1241,7 @@ export default function GameBoardPage() {
           answeringTeamEmoji={answeringTeamEmoji}
           answerVideoUrl={activeQuestion.answerVideoUrl}
           answerVideoAutoplay={activeQuestion.answerVideoAutoplay ?? true}
-          onNextTeam={handleLyricsNextTeam}
+          onNextTeam={paidLyrics ? undefined : handleLyricsNextTeam}
           onCorrect={() => markAnswered(true)}
           onWrong={() => markAnswered(false)}
           disableActions={!answeringTeam}
@@ -1517,6 +1552,16 @@ export default function GameBoardPage() {
                   <span><strong>{remainingQuestionCount}</strong> remaining</span>
                 </>
               )}
+              <button
+                type="button"
+                className="live-mode-sign"
+                aria-label="Live mode"
+                aria-pressed={liveMode}
+                title={liveMode ? "Turn off Live mode and unlock Questions" : "Turn on Live mode and lock Questions"}
+                onClick={toggleLiveMode}
+              >
+                {liveMode ? "LIVE" : "OFF AIR"}
+              </button>
             </div>
             <div
               className="board-progress-track"

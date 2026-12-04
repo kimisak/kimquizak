@@ -34,7 +34,7 @@ function describeOptions(question: Question, pointValues: number[]): string {
     case "imageReveal":
       return { zoom: "Zoom", blur: "Blur", noise: "Pixelation", areas: "Areas" }[question.imageRevealStyle ?? "zoom"];
     case "lyrics":
-      return `${question.lyricsSegments?.filter(line => line.trim()).length ?? 0} reveal lines`;
+      return `${question.lyricsSegments?.filter(line => line.trim()).length ?? 0} reveal lines · ${question.lyricsPlayStyle === "paid-reveals" ? "Paid reveals" : "Beat for Beat"}`;
     case "geoguesser":
       return { timed: "Timed", look: "Look and zoom", free: "Free explore", stage: "Explore and guess" }[question.geoExplorationMode ?? "timed"];
     case "joker":

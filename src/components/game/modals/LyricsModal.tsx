@@ -6,6 +6,7 @@ import { QuestionModalActions } from "./QuestionModalActions";
 import { QuestionModalHeader } from "./QuestionModalHeader";
 import { buildYouTubeEmbedUrl, extractYouTubeId, getYouTubeStartSeconds } from "@/lib/youtube";
 import { loadYouTubePlayerApi, type YouTubePlayer } from "@/lib/youtubePlayer";
+import { getTextGridRevealState } from "@/lib/textGridScoring";
 
 type Props = {
   question: Question;
@@ -67,6 +68,12 @@ export function LyricsModal({
   const [revealWithoutVideo, setRevealWithoutVideo] = useState(false);
   const segments = question.lyricsSegments ?? [];
   const revealedCount = segments.reduce((count, _, index) => count + (lyricsRevealed[index] ? 1 : 0), 0);
+  const revealState = question.lyricsPlayStyle === "paid-reveals"
+    ? getTextGridRevealState(question, segments.length, revealedCount)
+    : null;
+  const revealAllCost = revealState
+    ? revealState.remainingPoints - getTextGridRevealState(question, segments.length, segments.length).remainingPoints
+    : 0;
   const passCount = segments.reduce(
     (count, _, index) => count + (lyricsRevealed[index] && isRed(index) ? 1 : 0),
     0,
@@ -158,7 +165,7 @@ export function LyricsModal({
       <QuestionModalHeader
         category={question.category}
         typeLabel="Text grid"
-        points={question.points}
+        points={revealState?.remainingPoints ?? question.points}
         teamName={teamName}
         teamColor={teamColor}
         teamEmoji={teamEmoji}
@@ -191,8 +198,9 @@ export function LyricsModal({
                       type="button"
                       onClick={() => onRevealLine(index)}
                       className={`text-grid-tile ${revealed ? red ? "is-pass" : "is-revealed" : "is-concealed"}`}
-                      disabled={revealed}
-                      aria-label={revealed ? `${red ? "Pass tile" : "Revealed tile"}: ${line || "blank"}` : `Reveal tile ${index + 1}`}
+                      disabled={revealed || Boolean(revealState && disableActions)}
+                      aria-label={revealed ? `${red ? "Pass tile" : "Revealed tile"}: ${line || "blank"}`
+                        : `Reveal tile ${index + 1}${revealState?.nextCost ? ` for ${revealState.nextCost} points` : ""}`}
                     >
                       <span className="text-grid-tile-number">{String(index + 1).padStart(2, "0")}</span>
                       {revealed ? (
@@ -271,8 +279,9 @@ export function LyricsModal({
         disabled={disableActions || (showAnswer && !answerCanShow)}
         before={!showAnswer ? (
           <>
-            <button className="button text-grid-reveal-all" type="button" onClick={onRevealAll} disabled={allRevealed}>
-              Reveal all tiles
+            <button className="button text-grid-reveal-all" type="button" onClick={onRevealAll}
+              disabled={allRevealed || Boolean(revealState && disableActions)}>
+              Reveal all tiles{revealAllCost > 0 ? ` · −${revealAllCost} pts` : ""}
             </button>
             {onNextTeam && (
               <button className="button text-grid-next-team" type="button" onClick={onNextTeam} disabled={disableActions}>
@@ -284,7 +293,16 @@ export function LyricsModal({
         middle={!showAnswer ? (
           <div className="text-grid-action-hint">
             <span aria-hidden>✦</span>
-            <p>Choose a tile.<strong className="question-rule-consequence">A pass tile passes play to the next team. No points are lost.</strong></p>
+            {revealState ? (
+              <p>Choose any tile. The same team keeps playing.
+                <strong className="question-rule-consequence">
+                  {allRevealed ? "All tiles revealed."
+                    : revealState.freeRemaining > 0 ? `${revealState.freeRemaining} free ${revealState.freeRemaining === 1 ? "reveal" : "reveals"} left.`
+                    : revealState.nextCost > 0 ? `Next tile costs ${revealState.nextCost} pts.`
+                    : "No points remain at stake."}
+                </strong>
+              </p>
+            ) : <p>Choose a tile.<strong className="question-rule-consequence">A pass tile passes play to the next team. No points are lost.</strong></p>}
             {passCount > 0 && <small>{passCount} found</small>}
           </div>
         ) : null}
