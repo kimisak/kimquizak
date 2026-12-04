@@ -49,6 +49,7 @@ import { DEFAULT_GEO_STAGE_BANDS_KM, getGeoExploreValue, getGeoStageBands, isGoo
 import { StreetViewPicker } from "@/components/config/StreetViewPicker";
 import { GeoguesserSetupInfo } from "@/components/GeoguesserSetupInfo";
 import { StorageBackupPanel } from "@/components/StorageBackupPanel";
+import { QuestionOverview } from "@/components/config/QuestionOverview";
 import { getQuestionIssues, isQuestionReady } from "@/lib/questionValidation";
 import { canHideTimelineDateYear, getTimelineEvents } from "@/lib/timeline";
 import { getSortCards } from "@/lib/ordering";
@@ -3459,6 +3460,7 @@ export default function QuestionConfigPage() {
           </div>
         )}
       </div>
+      <QuestionOverview categories={categories} questions={questions} typeInfo={QUESTION_TYPE_META} />
       <section className="backup-drawer question-backup-drawer" aria-label="Quiz backup and local data">
         <StorageBackupPanel />
       </section>

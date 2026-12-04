@@ -336,6 +336,21 @@ select.input option { background: var(--cream); color: var(--cocoa); }
 
 .backup-drawer { padding: 20px 24px; border: 1px solid rgba(234,208,141,.24); border-radius: 20px; background: rgba(40,84,65,.45); box-shadow: var(--shadow-small); color: var(--cream); }
 .question-backup-drawer { margin-top:8px; }
+.question-overview { min-width: 0; padding: clamp(14px, 2vw, 24px); }
+.question-overview h2 { margin: 0; font-family: var(--font-display); font-size: 1.35rem; }
+.question-overview p { margin: 4px 0 12px; font-size: .9rem; }
+.question-overview-table-wrap { overflow-x: auto; border: 1px solid rgba(234,208,141,.24); border-radius: 10px; }
+.question-overview-table { width: 100%; border-collapse: collapse; text-align: left; font-size: .84rem; }
+.question-overview-table th, .question-overview-table td { min-width: 108px; padding: 8px 11px; border-bottom: 1px solid rgba(234,208,141,.15); vertical-align: top; }
+.question-overview-table th { overflow-wrap: anywhere; }
+.question-overview-table thead { background: rgba(0,0,0,.19); }
+.question-overview-table tr:last-child td, .question-overview-table tbody tr:last-child th { border-bottom: 0; }
+.question-overview-table tbody tr:nth-child(even) { background: rgba(0,0,0,.09); }
+.question-overview-table small { display: block; margin-top: 2px; color: #cdbfa9; font-weight: 500; }
+.question-overview-type { display: inline-block; border-inline-start: 3px solid var(--overview-accent); padding-inline-start: 6px; font-weight: 750; }
+.question-overview h3 { margin: 14px 0 6px; font-size: .9rem; }
+.question-overview-counts { display: flex; flex-wrap: wrap; gap: 5px 14px; margin: 0; padding: 0; list-style: none; font-size: .85rem; }
+.question-overview-counts strong { margin-inline-start: 3px; color: var(--brass-light); }
 .archive-panel { display: grid; grid-template-columns: minmax(220px,.55fr) minmax(0,1.45fr); align-items: center; gap: 20px; }
 .archive-copy > div { font-family: var(--font-display); font-size: 1.35rem; }
 .archive-copy p { margin: 4px 0 0; color: #cdbfa9; font-size: .88rem; }
