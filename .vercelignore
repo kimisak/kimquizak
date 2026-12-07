@@ -1,3 +1,4 @@
 # Local source material that must not be uploaded with CLI deployments.
 /private/
+/production-data-eval/
 *.Zone.Identifier

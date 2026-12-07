@@ -258,8 +258,8 @@ html[data-site-theme] .turn-reel { background:linear-gradient(180deg,var(--site-
 html[data-site-theme] .turn-spin-button { background:linear-gradient(180deg,var(--site-secondary),var(--site-secondary-deep)); border-color:var(--site-secondary-bright); }
 html[data-site-theme] .turn-spin-button span { color:var(--site-secondary-light); }
 html[data-site-theme] .game-leaderboard-panel > section { background:radial-gradient(ellipse at 85% 0,color-mix(in srgb, var(--site-secondary-bright) 12.16%, transparent),transparent 65%),linear-gradient(145deg,var(--site-surface),var(--site-night) 65%,var(--site-secondary-deep)) !important; border-color:color-mix(in srgb, var(--site-accent) 30.2%, transparent) !important; }
-html[data-site-theme] .game-leaderboard-panel .scoreboard-header .button { background:var(--site-raised); color:var(--site-white); border-color:color-mix(in srgb, var(--site-accent) 40.0%, transparent); }
-html[data-site-theme] .game-leaderboard-panel .scoreboard-header .button:hover:not(:disabled) { background:var(--site-primary); }
+html[data-site-theme] .game-leaderboard-panel :is(.scoreboard-header,.scoreboard-history) .button { background:var(--site-raised); color:var(--site-white); border-color:color-mix(in srgb, var(--site-accent) 40.0%, transparent); }
+html[data-site-theme] .game-leaderboard-panel :is(.scoreboard-header,.scoreboard-history) .button:hover:not(:disabled) { background:var(--site-primary); }
 html[data-site-theme] .game-leaderboard-panel .scoreboard-header .scoreboard-visibility-toggle.active { background:var(--site-secondary); color:#fff; border-color:var(--site-secondary-light); box-shadow:0 0 0 2px color-mix(in srgb, var(--site-secondary-bright) 13.33%, transparent); }
 html[data-site-theme] .final-score-overlay.finale-overlay,
 html[data-site-theme] .finale-stage,

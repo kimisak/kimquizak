@@ -133,7 +133,7 @@ export function shuffleConnectionsOrder(order: number[], solved: number[] = [], 
 export function createConnectionsProgress(teamId: string, random = Math.random, grid?: ConnectionsGrid): ConnectionsProgress {
   const { columns, rows } = getConnectionsGrid(grid);
   const order = shuffleConnectionsOrder(Array.from({ length: columns * rows }, (_, index) => index), [], random, columns);
-  return { order, solved: [], mistakes: 0, attempts: [], pointsByTeam: {}, teamId, startingTeamId: teamId, started: false, deadline: null, finished: false };
+  return { order, solved: [], mistakes: 0, attempts: [], pointsByTeam: {}, teamId, started: false, deadline: null, finished: false };
 }
 
 // Older local drafts may have a paused countdown.

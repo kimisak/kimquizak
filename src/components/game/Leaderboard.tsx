@@ -1,9 +1,10 @@
 'use client';
 
 import { TeamEmoji } from "./TeamEmoji";
+import { TeamPill } from "./TeamPill";
 import { PlayerPill } from "./PlayerPill";
 import { Fragment, useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
-import type { HostProfile, PlayerBondKind, ScoreTransaction, Team } from "@/lib/types";
+import type { GameAction, HostProfile, PlayerBondKind, ScoreTransaction, Team } from "@/lib/types";
 import { getTeamAccent, getTeamMarker } from "@/lib/teamPresentation";
 import { normalizePlayerBondKind } from "@/lib/playerBonds";
 import { createPortal, flushSync } from "react-dom";
@@ -18,11 +19,33 @@ type Props = {
   onSet: (teamId: string, value: number) => void;
   history?: ScoreTransaction[];
   onUndo?: (transactionId: string) => void;
+  actions?: GameAction[];
+  canUndoAction?: (action: GameAction) => boolean;
+  onUndoAction?: (action: GameAction) => void;
   compact?: boolean;
   currentTeamId?: string;
   scoresHidden?: boolean;
   onToggleScores?: () => void;
 };
+
+const DRAW_LABEL = "Draw turn order";
+
+function getDrawnTeams(action: Extract<GameAction, { kind: "draw" }>): { id?: string; name: string }[] {
+  if (action.drawnTeams?.length) return action.drawnTeams;
+  const prefix = `${DRAW_LABEL} · `;
+  if (!action.label.startsWith(prefix)) return [];
+  return action.label.slice(prefix.length).split(" → ").filter(Boolean).map(name => ({ name }));
+}
+
+function getUndoneScore(action: Extract<GameAction, { kind: "note" }>): {
+  teamId?: string; teamName: string; delta: number; reason: string;
+} | undefined {
+  if (action.score) return action.score;
+  const match = /^Undid score change for (.+?) · ([+−-]?\d+(?:\.\d+)?(?:e[+-]?\d+)?) pts · ([\s\S]+)$/i.exec(action.label);
+  if (!match) return undefined;
+  const [, teamName, amount, reason] = match;
+  return { teamName, delta: Number(amount.replace("−", "-")), reason };
+}
 
 type ActiveDrag = {
   playerId: string;
@@ -114,8 +137,30 @@ const getPlayerTemperament = (playerId: string) => {
   return playerTemperaments[Math.abs(hash) % playerTemperaments.length];
 };
 
-export function Leaderboard({ teams, hostProfile, onAdjust, onSet, history = [], onUndo, compact = false, currentTeamId, scoresHidden = false, onToggleScores }: Props) {
+export function Leaderboard({ teams, hostProfile, onAdjust, onSet, history = [], onUndo, actions = [], canUndoAction, onUndoAction, compact = false, currentTeamId, scoresHidden = false, onToggleScores }: Props) {
   const [showHistory, setShowHistory] = useState(false);
+  const [heldStandings, setHeldStandings] = useState<Pick<Team, "id" | "score">[] | null>(null);
+  const releaseOrder = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (releaseOrder.current !== null) clearTimeout(releaseOrder.current);
+  }, []);
+  const holdOrder = () => {
+    setHeldStandings(previous => previous ?? teams.map(({ id, score }) => ({ id, score })));
+    if (releaseOrder.current !== null) clearTimeout(releaseOrder.current);
+    releaseOrder.current = setTimeout(() => setHeldStandings(null), 900);
+  };
+  const standings = heldStandings && !scoresHidden ? heldStandings : teams;
+  const orderedTeams = standings !== teams
+    ? [...teams].sort((left, right) => standings.findIndex(team => team.id === left.id) - standings.findIndex(team => team.id === right.id))
+    : teams;
+  const historyEntries = showHistory && !scoresHidden
+    ? [...history, ...actions].sort((left, right) => right.createdAt.localeCompare(left.createdAt))
+    : [];
+  const historyTeamPill = (name: string, id?: string) => {
+    const team = id ? teams.find(candidate => candidate.id === id) : teams.find(candidate => candidate.name === name);
+    return <TeamPill name={name} color={team ? getTeamAccent(team).base : undefined}
+      emoji={team ? getTeamMarker(team) : undefined} />;
+  };
   const [toyDrag, setToyDrag] = useState<{ kind: TeamEffectKind; emoji: string; x: number; y: number; targetTeamId?: string } | null>(null);
   const [draggedPlayerId, setDraggedPlayerId] = useState<string | null>(null);
   const [angryPlayers, setAngryPlayers] = useState<Record<string, number>>({});
@@ -940,7 +985,7 @@ export function Leaderboard({ teams, hostProfile, onAdjust, onSet, history = [],
   const chasingMoods = ["🫡", "🤨", "😤", "😅"];
   const winningMoods = ["🥳", "😁", "🤩", "😎"];
   const setbackMoods = ["😮", "🫣", "😤", "😅"];
-  const allScoresNeutral = scoresHidden || teams.every((team) => team.score === 0);
+  const allScoresNeutral = scoresHidden || standings.every((team) => team.score === 0);
 
   return (
     <section className={`card scoreboard${compact ? " compact" : ""}`} style={{ padding: compact ? "12px" : "18px" }}>
@@ -1092,22 +1137,13 @@ export function Leaderboard({ teams, hostProfile, onAdjust, onSet, history = [],
             aria-pressed={scoresHidden}
             onClick={() => {
               if (!scoresHidden) setShowHistory(false);
+              setHeldStandings(null);
               onToggleScores?.();
             }}
             title={scoresHidden ? "Reveal the podium, score controls, and played-tile results" : "Hide standings and played-tile results"}
           >
             <span aria-hidden>{scoresHidden ? "👁" : "◉"}</span>
             {scoresHidden ? "Reveal scores" : "Hide scores"}
-          </button>
-          <button
-            className="button ghost compact"
-            type="button"
-            onClick={() => {
-              setShowHistory((value) => !value);
-            }}
-            disabled={scoresHidden}
-          >
-            {showHistory ? "Hide history" : `History${history.length ? ` (${history.length})` : ""}`}
           </button>
         </div>
       </div>
@@ -1127,14 +1163,15 @@ export function Leaderboard({ teams, hostProfile, onAdjust, onSet, history = [],
         </div>
       ) : (
         <div className="scoreboard-list">
-          {teams.map((team) => {
+          {orderedTeams.map((team) => {
             const accent = getTeamAccent(team);
             const marker = getTeamMarker(team);
             const isCurrentTurn = team.id === currentTeamId;
             const namedPlayers = team.players.filter((player) => player.name.trim());
+            const rankScore = standings.find(candidate => candidate.id === team.id)?.score ?? team.score;
             const rank = allScoresNeutral
               ? 0
-              : 1 + teams.filter((candidate) => candidate.score > team.score).length;
+              : 1 + standings.filter(candidate => candidate.score > rankScore).length;
             const latestScore = allScoresNeutral
               ? undefined
               : history.find((entry) => entry.teamId === team.id);
@@ -1155,6 +1192,7 @@ export function Leaderboard({ teams, hostProfile, onAdjust, onSet, history = [],
                   else teamElements.current.delete(team.id);
                 }}
                 className={`card scoreboard-team${isCurrentTurn ? " current" : ""}${teamVisit ? " has-visitor" : ""}${toyDrag?.targetTeamId === team.id ? " is-prop-target" : ""}`}
+                data-team-id={team.id}
                 data-rank={rank}
                 data-emoji-surface={accent.emojiSurface}
                 style={{
@@ -1372,14 +1410,22 @@ export function Leaderboard({ teams, hostProfile, onAdjust, onSet, history = [],
                     <button className="button ghost compact" type="button" onClick={() => onAdjust(team.id, 100)} aria-label={`Add 100 hidden points to ${team.name}`}>+100</button>
                   </div>
                 ) : <div className="scoreboard-controls" style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap", marginLeft: "auto", justifyContent: "flex-end" }}>
-                  <button className="button ghost compact" type="button" onClick={() => onAdjust(team.id, -100)}>−100</button>
+                  <button className="button ghost compact" type="button" aria-label={`Subtract 100 points from ${team.name}`} onClick={() => {
+                    holdOrder();
+                    onAdjust(team.id, -100);
+                  }}>−100</button>
                   <div style={{ position: "relative" }}>
                     <input
                       key={`${team.id}-${team.score}`}
                       type="number"
                       defaultValue={team.score}
                       aria-label={`Set score for ${team.name}`}
-                      onBlur={(event) => onSet(team.id, Number(event.target.value))}
+                      onBlur={(event) => {
+                        const value = Number(event.target.value);
+                        if (event.target.value === "" || !Number.isFinite(value) || value === team.score) return;
+                        holdOrder();
+                        onSet(team.id, value);
+                      }}
                       onKeyDown={(event) => {
                         if (event.key === "Enter") event.currentTarget.blur();
                       }}
@@ -1397,65 +1443,65 @@ export function Leaderboard({ teams, hostProfile, onAdjust, onSet, history = [],
                     />
                     <span style={{ position: "absolute", right: "7px", top: "50%", transform: "translateY(-50%)", color: "var(--muted)", fontSize: "0.62rem", fontWeight: 800, pointerEvents: "none" }}>PTS</span>
                   </div>
-                  <button className="button ghost compact" type="button" onClick={() => onAdjust(team.id, 100)}>+100</button>
+                  <button className="button ghost compact" type="button" aria-label={`Add 100 points to ${team.name}`} onClick={() => {
+                    holdOrder();
+                    onAdjust(team.id, 100);
+                  }}>+100</button>
                 </div>}
               </div>
             );
           })}
         </div>
       )}
-      {showHistory && !scoresHidden && (
-        <div
-          className="scoreboard-history"
-          style={{
-            margin: compact ? "14px auto 0" : "14px 0 0",
-            maxWidth: compact ? "1280px" : undefined,
-            borderTop: "1px solid rgba(255,255,255,0.1)",
-            paddingTop: "12px",
-            display: "grid",
-            gap: "8px",
-          }}
-        >
-          <div className="scoreboard-history-intro" style={{ fontSize: "0.9rem" }}>
-            Every automatic score and host correction is recorded. Undo reverses only that entry.
-          </div>
-          {history.length === 0 ? (
-            <div className="scoreboard-history-empty">No score changes yet.</div>
-          ) : (
-            history.slice(0, 12).map((entry) => (
-              <div
-                key={entry.id}
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: "10px",
-                  padding: "9px 10px",
-                  borderRadius: "10px",
-                  background: "rgba(255,255,255,0.04)",
-                }}
-              >
-                <div style={{ minWidth: 0 }}>
-                  <strong>{entry.teamName}</strong>{" "}
-                  <span style={{ color: entry.delta >= 0 ? "#6ee7b7" : "#fca5a5", fontWeight: 800 }}>
-                    {entry.delta === 0 ? "0 pts" : `${entry.delta > 0 ? "+" : ""}${entry.delta}`}
-                  </span>
-                  <div className="scoreboard-history-reason" style={{ fontSize: "0.85rem", overflowWrap: "anywhere" }}>
-                    {entry.reason}
-                  </div>
+      <div className="scoreboard-history">
+        <button className="button ghost compact" type="button" aria-expanded={showHistory && !scoresHidden}
+          aria-controls="scoreboard-history-entries" onClick={() => setShowHistory(value => !value)} disabled={scoresHidden}>
+          {showHistory ? "Hide history" : `History${history.length + actions.length ? ` (${history.length + actions.length})` : ""}`}
+        </button>
+        <div id="scoreboard-history-entries" hidden={!showHistory || scoresHidden}>
+          <p className="scoreboard-history-intro">Undo individual scores here. Undo the latest question or turn draw first to step back through board turns.</p>
+          {historyEntries.length === 0 && <p className="scoreboard-history-empty">No game actions yet.</p>}
+          {historyEntries.map(entry => {
+            const action = "kind" in entry ? entry : undefined;
+            const score = "kind" in entry ? (entry.kind === "note" ? getUndoneScore(entry) : undefined) : entry;
+            const drawnTeams = action?.kind === "draw" ? getDrawnTeams(action) : [];
+            const undo = action
+              ? (canUndoAction?.(action) && onUndoAction ? () => onUndoAction(action) : undefined)
+              : (onUndo ? () => onUndo(entry.id) : undefined);
+            return (
+              <div key={entry.id} className="scoreboard-history-entry">
+                <div className="scoreboard-history-content">
+                  {score ? (
+                    <>
+                      <div className="scoreboard-history-head">
+                        {historyTeamPill(score.teamName, score.teamId)}
+                        <span className="scoreboard-history-delta" data-result={score.delta > 0 ? "gain" : score.delta < 0 ? "loss" : "even"}>
+                          {`${score.delta > 0 ? "+" : score.delta < 0 ? "−" : ""}${Math.abs(score.delta)} pts`}
+                        </span>
+                        {action && <span className="scoreboard-history-state">Undone</span>}
+                      </div>
+                      <div className="scoreboard-history-reason">{score.reason}</div>
+                    </>
+                  ) : action && (
+                    <>
+                      <div className="scoreboard-history-head">
+                        <strong>{drawnTeams.length ? DRAW_LABEL : action.label}</strong>
+                        {action.undone && <span className="scoreboard-history-state">Undone</span>}
+                      </div>
+                      {drawnTeams.length > 0 && (
+                        <ol className="scoreboard-history-order" aria-label="Drawn team order">
+                          {drawnTeams.map((team, index) => <li key={team.id ?? index}>{historyTeamPill(team.name, team.id)}</li>)}
+                        </ol>
+                      )}
+                    </>
+                  )}
                 </div>
-                <button
-                  className="button ghost compact"
-                  type="button"
-                  onClick={() => onUndo?.(entry.id)}
-                >
-                  Undo
-                </button>
+                {undo && <button className="button ghost compact" type="button" onClick={undo}>Undo</button>}
               </div>
-            ))
-          )}
+            );
+          })}
         </div>
-      )}
+      </div>
     </section>
   );
 }

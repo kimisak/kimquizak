@@ -48,7 +48,7 @@ Open http://localhost:3000. A fresh browser starts without questions. Create you
 - **Home → Team palette**: choose themes for parties, birthdays, Halloween, Christmas, Easter, and more. Enable **Brand the site** to apply the selected theme’s colors and decorations across the site; leave it off to use the default site appearance. Theme choices are included in backups.
 - **Teams**: set team names, colors/emojis, and players; shuffle players and reset the turn order. Shuffling pools all players and redistributes them so team sizes differ by at most one, with optional M/F balancing. The optional host profile adds the host to the podium without making them a team.
 - **Questions**: create categories and questions, choose question types, and reorder the board. Categories can have different numbers of questions. Configure whether category names start concealed.
-- **Play**: draw the team order, open questions, reveal answers, and award points. Use score history to review recent changes or undo them.
+- **Play**: draw the team order, open questions, reveal answers, and award points. A rollover changes who answers inside the question. The next board pick goes to the team after the original picker. Open **History** below the podium to review scores and game actions. Undo a score independently, or undo completed questions and turn draws from newest to oldest.
 - **Host**: sign in to explicitly save or restore a private cloud snapshot, if you have configured your own host account and archive.
 
 On the podium, drag a player into the Host Booth to join the host. Drag them out to

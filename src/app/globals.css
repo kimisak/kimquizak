@@ -982,8 +982,8 @@ select.input option { background: var(--cream); color: var(--cocoa); }
 .scoreboard-header h2 { color: var(--cream); font-family: var(--font-display); font-size: 1.45rem !important; }
 .scoreboard-header-actions { display:flex; flex:1; min-width:0; align-items:center; justify-content:flex-end; flex-wrap:nowrap; gap:8px; margin-left:8px; }
 .scoreboard-header-actions > .button { flex:none; white-space:nowrap; }
-.game-leaderboard-panel .scoreboard-header .button { border-color: rgba(234,208,141,.42); background: rgba(255,248,232,.09); color: var(--cream); box-shadow: none; }
-.game-leaderboard-panel .scoreboard-header .button:hover { background: rgba(255,248,232,.15); }
+.game-leaderboard-panel :is(.scoreboard-header,.scoreboard-history) .button { border-color: rgba(234,208,141,.42); background: rgba(255,248,232,.09); color: var(--cream); box-shadow: none; }
+.game-leaderboard-panel :is(.scoreboard-header,.scoreboard-history) .button:hover { background: rgba(255,248,232,.15); }
 .game-leaderboard-panel .scoreboard-header .scoreboard-visibility-toggle { display:inline-flex; align-items:center; gap:6px; }
 .game-leaderboard-panel .scoreboard-header .scoreboard-visibility-toggle.active { border-color:#f0cd83; background:linear-gradient(135deg,rgba(123,41,54,.94),rgba(90,28,40,.94)); color:#fff5dd; box-shadow:0 0 0 2px rgba(240,205,131,.12); }
 .scoreboard-controls-concealed { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:6px; margin-left:auto; }
@@ -1149,7 +1149,22 @@ select.input option { background: var(--cream); color: var(--cocoa); }
 .turn-badge { padding: 4px 7px; border-radius: 7px; background: var(--velvet); color: var(--cream); font-size: .62rem; font-weight: 850; letter-spacing: .07em; }
 .scoreboard-controls input { border: 1px solid color-mix(in srgb,var(--team-accent,var(--brass)) 52%,rgba(74,48,37,.34)) !important; border-radius: 9px !important; background: #fffdf5 !important; color: var(--cocoa) !important; }
 .scoreboard.compact .scoreboard-controls { width: max-content; min-width: 250px; }
-.scoreboard-history { border-top: 1px solid rgba(234,208,141,.22) !important; }
+.scoreboard-history { max-width:1400px; margin:14px auto 0; padding-top:12px; border-top:1px solid rgba(234,208,141,.22); }
+.scoreboard-history-entry { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:12px; margin-top:8px; padding:10px 12px; border:1px solid rgba(234,208,141,.14); border-radius:10px; background:rgba(255,255,255,.04); overflow-wrap:anywhere; }
+.scoreboard-history-content { display:grid; min-width:0; gap:5px; }
+.scoreboard-history-head, .scoreboard-history-order { display:flex; align-items:center; flex-wrap:wrap; gap:6px 10px; }
+.scoreboard-history-head > strong { font-size:.95rem; }
+.scoreboard-history-content :is(.team-pill-wrap,.team-pill,.team-pill-name) { min-width:0; max-width:100%; white-space:normal; }
+.scoreboard-history-content .team-pill.team-identity-surface { min-height:32px; font-size:.85rem; }
+.scoreboard-history-content .team-pill.team-identity-surface > .team-pill-emoji { width:30px; min-height:30px; flex-basis:30px; }
+.scoreboard-history-delta { padding:3px 7px; border-radius:6px; background:rgba(255,255,255,.08); color:#e4d8bf; font-size:.85rem; font-variant-numeric:tabular-nums; font-weight:800; white-space:nowrap; }
+.scoreboard-history-delta[data-result="gain"] { color:#a7f3d0; background:rgba(52,211,153,.1); }
+.scoreboard-history-delta[data-result="loss"] { color:#fecaca; background:rgba(248,113,113,.1); }
+.scoreboard-history-state { color:#d3c7b5; font-size:.78rem; }
+.scoreboard-history-order { margin:0; padding:0; list-style:none; counter-reset:history-team; }
+.scoreboard-history-order li { display:flex; align-items:center; min-width:0; max-width:100%; gap:5px; counter-increment:history-team; }
+.scoreboard-history-order li::before { content:counter(history-team) "."; color:#d3c7b5; font-size:.78rem; font-variant-numeric:tabular-nums; }
+.scoreboard-history-intro, .scoreboard-history-reason { font-size:.9rem; }
 .scoreboard-history-intro, .scoreboard-history-empty, .scoreboard-history-reason { color: #d3c7b5; }
 
 /* One team-identity material shared by config, spinner, queue and podium. */

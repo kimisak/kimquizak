@@ -120,7 +120,7 @@ const baseUrl = process.env.QUIZ_TEST_URL || 'http://localhost:3012';
   await page.getByRole('button',{name:'Reveal scores',exact:true}).click();
   assert.equal(await page.getByRole('spinbutton',{name:'Set score for Granskuddene'}).inputValue(),'100');
   await page.getByRole('button',{name:/^History/}).click();
-  await page.getByRole('button',{name:'Undo',exact:true}).first().click();
+  await page.locator('.scoreboard-history-entry').filter({hasText:'Host adjustment'}).getByRole('button',{name:'Undo',exact:true}).click();
   assert.equal(await page.getByRole('spinbutton',{name:'Set score for Granskuddene'}).inputValue(),'0');
   console.log('HIDDEN SCORE / ROUTES / UNDO PASS');
   // The preview button is intentionally development-only; the real finale is tested below in both modes.

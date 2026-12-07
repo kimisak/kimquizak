@@ -29,21 +29,6 @@ export function useTurnState() {
     [LEGACY_TURN_STATE_STORAGE_KEY],
   );
 
-  const setOrder = (order: string[]) =>
-    setTurnState((previous) => ({
-      ...previous,
-      order,
-      boardIndex: 0,
-      lyricsIndex: 0,
-    }));
-
-  const advanceBoard = () =>
-    setTurnState((prev) => {
-      if (!prev.order.length) return prev;
-      const len = prev.order.length;
-      return { ...prev, boardIndex: (prev.boardIndex + 1) % len };
-    });
-
   const advanceLyrics = () =>
     setTurnState((prev) => {
       if (!prev.order.length) return prev;
@@ -69,5 +54,5 @@ export function useTurnState() {
       hiddenScoreOrder: [],
     });
 
-  return { turnState, setTurnState, setOrder, advanceBoard, advanceLyrics, reset, hydrated };
+  return { turnState, setTurnState, advanceLyrics, reset, hydrated };
 }

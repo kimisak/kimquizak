@@ -38,6 +38,7 @@ yarn-error.log*
 
 # Local-only quiz exports and private source material
 /private/
+/production-data-eval/
 **/kimquizak-backup-*.json
 
 # vercel

@@ -163,6 +163,20 @@ export type ScoreTransaction = {
   questionId?: string;
 };
 
+export type GameAction = {
+  id: string;
+  label: string;
+  createdAt: string;
+  undone?: boolean;
+} & (
+  | { kind: "round"; questionId: string; boardIndex: number }
+  | { kind: "draw"; order: string[]; boardIndex: number; lyricsIndex: number; drawnTeams?: Pick<Team, "id" | "name">[] }
+  | { kind: "category"; category: string }
+  | { kind: "visibility"; scoresHidden: boolean; hiddenScoreOrder: string[] }
+  | { kind: "host-message"; messageId: string }
+  | { kind: "note"; score?: ScoreTransaction }
+);
+
 export type ResolvedHostMessage = {
   text: string;
   variables: Record<string, string>;
@@ -201,7 +215,6 @@ export type ConnectionsProgress = {
   attempts: string[];
   pointsByTeam: Record<string, number>;
   teamId: string;
-  startingTeamId?: string;
   started: boolean;
   deadline: number | null;
   pausedRemainingMs?: number;
@@ -234,6 +247,7 @@ export type TurnState = {
   lyricsRevealProgress?: Record<string, { teamId: string; revealed: number[] }>;
   mcqProgress?: Record<string, McqProgress>;
   connectionsProgress?: Record<string, ConnectionsProgress>;
+  gameActions?: GameAction[];
   scoresHidden?: boolean;
   hiddenScoreOrder?: string[];
 };

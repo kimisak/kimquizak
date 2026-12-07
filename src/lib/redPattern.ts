@@ -13,3 +13,15 @@ export function generateRedPattern(count: number) {
   const shuffled = shuffle(indices).slice(0, redCount);
   return shuffled.sort((a, b) => a - b);
 }
+
+export function redrawTurnOrder(teamIds: string[], previous: string[]): string[] {
+  const next = shuffle(teamIds);
+  const repeats = (order: string[]) =>
+    order.length === previous.length && order.every((id, index) => id === previous[index]);
+  if (next.length < 2 || !repeats(next)) return next;
+  // Swap a random pair only when the draw would repeat the currently displayed queue.
+  const first = Math.floor(Math.random() * next.length);
+  const second = (first + 1 + Math.floor(Math.random() * (next.length - 1))) % next.length;
+  [next[first], next[second]] = [next[second], next[first]];
+  return next;
+}

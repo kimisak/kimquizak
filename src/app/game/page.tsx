@@ -39,14 +39,14 @@ import { useSettings } from "@/hooks/useSettings";
 import { useLiveMode } from "@/hooks/useLiveMode";
 import { useHostProfile } from "@/hooks/useHostProfile";
 import { useTurnState } from "@/hooks/useTurnState";
-import { generateRedPattern, shuffle } from "@/lib/redPattern";
+import { generateRedPattern, redrawTurnOrder, shuffle } from "@/lib/redPattern";
 import { getTextGridRevealState } from "@/lib/textGridScoring";
 import {
   LEGACY_TEAM_STORAGE_KEY,
   SCORE_HISTORY_STORAGE_KEY,
   TEAM_STORAGE_KEY,
 } from "@/lib/storage";
-import { type Question, type ScoreTransaction, type Team } from "@/lib/types";
+import { type GameAction, type Question, type ScoreTransaction, type Team } from "@/lib/types";
 import { buildDefaultTeams, makeId } from "@/lib/defaultData";
 import { DEFAULT_SETTINGS } from "@/lib/settings";
 import { resolveHostMessageTemplate } from "@/lib/hostMessageTemplates";
@@ -67,6 +67,7 @@ import { changeJokerLevel, getJokerLevelPoints, JOKER_MAX_LEVEL } from "@/lib/jo
 
 type ActiveQuestion = Question & { category: string };
 const CONNECTIONS_GROUP_SCORE = " · Connections · Group found";
+const actionStamp = () => ({ id: makeId("action"), createdAt: new Date().toISOString() });
 type OrderingScoreResult = {
   teamId: string;
   teamName: string;
@@ -168,7 +169,10 @@ export default function GameBoardPage() {
     setTeams(teams);
   }, [setTeams, storedTeams, teams, teamPaletteReady]);
 
-  const { turnState, setOrder, advanceBoard, advanceLyrics, setTurnState, hydrated: turnHydrated } = useTurnState();
+  const { turnState, advanceLyrics, setTurnState, hydrated: turnHydrated } = useTurnState();
+  const gameActions = turnState.gameActions ?? [];
+  const latestTurnAction = gameActions.find(action => !action.undone && (action.kind === "round" || action.kind === "draw"));
+  const latestVisibilityAction = gameActions.find(action => !action.undone && action.kind === "visibility");
   const turnOrder = turnState.order;
   const boardTurnIndex = turnState.boardIndex;
   const lyricsTurnIndex = turnState.lyricsIndex;
@@ -333,7 +337,7 @@ export default function GameBoardPage() {
     turnOrder.length > 0 && teams.some((team) => !activeTurnOrder.includes(team.id));
 
   useEffect(() => {
-    if (!turnOrder.length) return;
+    if (!teamPaletteReady || !turnHydrated || !turnOrder.length) return;
     const teamIds = new Set(teams.map((team) => team.id));
     const filteredOrder = turnOrder.filter((id) => teamIds.has(id));
     if (filteredOrder.length === turnOrder.length) return;
@@ -344,11 +348,27 @@ export default function GameBoardPage() {
       boardIndex: filteredOrder.length ? previous.boardIndex % filteredOrder.length : 0,
       lyricsIndex: filteredOrder.length ? previous.lyricsIndex % filteredOrder.length : 0,
     }));
-  }, [setTurnState, teams, turnOrder]);
+  }, [setTurnState, teamPaletteReady, teams, turnHydrated, turnOrder]);
   const getBoardTeamId = () =>
     activeTurnOrder.length > 0
       ? activeTurnOrder[boardTurnIndex % activeTurnOrder.length]
       : "";
+  const nextRoundTeam = (teamId: string) => {
+    const order = activeTurnOrder.length ? activeTurnOrder : teams.map(team => team.id);
+    return order[(order.indexOf(teamId) + 1) % order.length] ?? "";
+  };
+  const completeBoardQuestion = (question: Question) => {
+    setQuestions(previous => previous.map(item => item.id === question.id ? { ...item, answered: true } : item));
+    setTurnState(previous => ({
+      ...previous,
+      boardIndex: previous.order.length ? (previous.boardIndex + 1) % previous.order.length : 0,
+      gameActions: [{
+        ...actionStamp(), kind: "round",
+        label: `${question.category} · ${question.points} · Question completed`,
+        questionId: question.id, boardIndex: previous.boardIndex,
+      }, ...(previous.gameActions ?? [])],
+    }));
+  };
   const paidLyrics = activeQuestion?.type === "lyrics" && activeQuestion.lyricsPlayStyle === "paid-reveals";
   const lyricsTileCount = activeQuestion?.lyricsSegments?.length ?? 0;
   const paidLyricsProgress = paidLyrics ? turnState.lyricsRevealProgress?.[activeQuestion.id] : undefined;
@@ -412,7 +432,7 @@ export default function GameBoardPage() {
   }, []);
 
   const startTurnOrder = () => {
-    if (teams.length === 0 || slotSpinning) return;
+    if (teams.length === 0 || slotSpinning || slotTimeoutRef.current !== null || activeQuestion) return;
     setSlotSpinning(true);
     if (slotSpinStopRef.current) {
       slotSpinStopRef.current();
@@ -436,10 +456,21 @@ export default function GameBoardPage() {
         clearInterval(slotIntervalRef.current);
         slotIntervalRef.current = null;
       }
-      const shuffled = shuffle([...teams].map((t) => t.id));
-      setOrder(shuffled);
-      setSelectedTeamId("");
+      const shuffled = redrawTurnOrder(teams.map(team => team.id), boardTurnOrderTeams.map(team => team.id));
       const orderedTeams = orderTeamsById(shuffled);
+      setTurnState(previous => ({
+        ...previous,
+        order: shuffled,
+        boardIndex: 0,
+        lyricsIndex: 0,
+        gameActions: [{
+          ...actionStamp(), kind: "draw",
+          label: "Draw turn order",
+          drawnTeams: orderedTeams.map(({ id, name }) => ({ id, name })),
+          order: previous.order, boardIndex: previous.boardIndex, lyricsIndex: previous.lyricsIndex,
+        }, ...(previous.gameActions ?? [])],
+      }));
+      setSelectedTeamId("");
       setSlotFaces(orderedTeams);
       setSlotSpinning(false);
       if (slotSpinStopRef.current) {
@@ -491,6 +522,7 @@ export default function GameBoardPage() {
   };
 
   const openQuestion = (question: Question) => {
+    if (slotTimeoutRef.current !== null) return;
     if (question.type === "connections") {
       const saved = turnState.connectionsProgress?.[question.id];
       const { columns, rows } = getConnectionsGrid(question.connectionsGrid);
@@ -577,6 +609,7 @@ export default function GameBoardPage() {
       });
     }
     if (question.type === "timeline" || question.type === "sort") {
+      setOrderingTeamIndex(activeTurnOrder.length ? boardTurnIndex % activeTurnOrder.length : 0);
       if (question.type === "sort") {
         const cards = shuffle(getSortCards(question));
         const anchor = cards.find((card) => card.revealedText === question.sortStartingItem) ?? cards[0];
@@ -647,14 +680,12 @@ export default function GameBoardPage() {
       setConnectionsTeamChanged(false);
       if (!progress.finished) {
         const questionId = activeQuestion.id;
-        const startingIndex = activeTurnOrder.indexOf(progress.startingTeamId ?? "");
         setTurnState(previous => {
           const connectionsProgress = { ...previous.connectionsProgress };
           delete connectionsProgress[questionId];
           return {
             ...previous,
             connectionsProgress,
-            boardIndex: startingIndex >= 0 ? startingIndex : previous.boardIndex,
           };
         });
         if (Object.keys(progress.pointsByTeam).length) {
@@ -806,7 +837,7 @@ export default function GameBoardPage() {
       setMapLocked(true);
       setGeoCountdown(null);
     }
-  }, [geoCountdown, mapLocked, activeQuestion, activeTurnOrder, boardTurnIndex, advanceBoard, playFinalAlarm, showAnswer]);
+  }, [geoCountdown, mapLocked, activeQuestion, playFinalAlarm, showAnswer]);
 
   useEffect(() => {
     // reset tracking when question changes
@@ -888,7 +919,7 @@ export default function GameBoardPage() {
         questionId,
       },
       ...previous,
-    ].slice(0, 100));
+    ]);
   };
 
   const undoScoreChange = (transactionId: string) => {
@@ -904,6 +935,13 @@ export default function GameBoardPage() {
     setScoreHistory((previous) =>
       previous.filter((entry) => entry.id !== transactionId),
     );
+    setTurnState(previous => ({
+      ...previous,
+      gameActions: [{
+        ...actionStamp(), kind: "note",
+        label: "Undid score change", score: transaction,
+      }, ...(previous.gameActions ?? [])],
+    }));
     const questionId = transaction.questionId;
     if (questionId && transaction.reason.endsWith(CONNECTIONS_GROUP_SCORE)) {
       setTurnState(previous => {
@@ -916,9 +954,66 @@ export default function GameBoardPage() {
     }
   };
 
+  const canUndoGameAction = (action: GameAction) => {
+    if (action.undone || action.kind === "note" || activeQuestion || slotSpinning) return false;
+    if (action.kind === "round" || action.kind === "draw") return action.id === latestTurnAction?.id;
+    if (action.kind === "visibility") return action.id === latestVisibilityAction?.id;
+    return true;
+  };
+
+  const undoGameAction = (action: GameAction) => {
+    if (!canUndoGameAction(action)) return;
+    if (action.kind === "round") {
+      const scores = scoreHistory.filter(entry => entry.questionId === action.questionId);
+      const deltas = new Map<string, number>();
+      for (const entry of scores) deltas.set(entry.teamId, (deltas.get(entry.teamId) ?? 0) + entry.delta);
+      setTeams(previous => previous.map(team => deltas.has(team.id)
+        ? { ...team, score: team.score - (deltas.get(team.id) ?? 0) } : team));
+      setScoreHistory(previous => previous.filter(entry => entry.questionId !== action.questionId));
+      setQuestions(previous => previous.map(question => question.id === action.questionId
+        ? { ...question, answered: false } : question));
+      setFinalLeaderboardShown(false);
+    }
+    setTurnState(previous => {
+      const next = {
+        ...previous,
+        gameActions: (previous.gameActions ?? []).map(entry => entry.id === action.id ? { ...entry, undone: true } : entry),
+      };
+      switch (action.kind) {
+        case "round": {
+          const withoutQuestion = <T,>(records?: Record<string, T>) => {
+            const remaining = { ...records };
+            delete remaining[action.questionId];
+            return remaining;
+          };
+          return {
+            ...next, boardIndex: action.boardIndex,
+            audioPlaybackCounts: withoutQuestion(next.audioPlaybackCounts),
+            audioReplayValues: withoutQuestion(next.audioReplayValues),
+            imageRevealProgress: withoutQuestion(next.imageRevealProgress),
+            lyricsRevealProgress: withoutQuestion(next.lyricsRevealProgress),
+            mcqProgress: withoutQuestion(next.mcqProgress),
+            connectionsProgress: withoutQuestion(next.connectionsProgress),
+          };
+        }
+        case "draw":
+          return { ...next, order: action.order, boardIndex: action.boardIndex, lyricsIndex: action.lyricsIndex };
+        case "category":
+          return { ...next, revealedCategories: next.revealedCategories?.filter(category => category !== action.category) };
+        case "visibility":
+          return { ...next, scoresHidden: action.scoresHidden, hiddenScoreOrder: action.hiddenScoreOrder };
+        case "host-message":
+          return { ...next, dismissedHostMessageIds: next.dismissedHostMessageIds?.filter(id => id !== action.messageId) };
+        case "note":
+          return previous;
+      }
+    });
+  };
+
   const awardTrivia = (marks: TriviaMarks, reviewed: string[], selectedTeamId?: string) => {
     if (!activeQuestion || activeQuestion.type !== "trivia" || activeQuestion.answered ||
-      !isTriviaReviewed(activeQuestion, reviewed) || !teams.length) return;
+      markingQuestionRef.current === activeQuestion.id || !isTriviaReviewed(activeQuestion, reviewed) || !teams.length) return;
+    markingQuestionRef.current = activeQuestion.id;
     const triviaTeamIds = getTriviaTeamIds(activeQuestion, teams.map(team => team.id), selectedTeamId);
     const results = getTriviaResults(activeQuestion, triviaTeamIds, marks);
     const createdAt = new Date().toISOString();
@@ -930,13 +1025,12 @@ export default function GameBoardPage() {
       teamName: teams.find(team => team.id === result.teamId)!.name,
       delta: result.points, questionId: activeQuestion.id, createdAt,
       reason: `${activeQuestion.category} · Trivia round · ${result.correct}/${activeQuestion.triviaItems?.length} correct`,
-    })), ...previous].slice(0, 100));
+    })), ...previous]);
     if (remainingQuestionCount === 1) {
       setFinaleRevealed(false); setFinaleDrumrollStarted(false);
       setFinaleDrumrollFinished(false); setFinalePodiumRevealCount(0);
     }
-    setQuestions(previous => previous.map(question => question.id === activeQuestion.id ? { ...question, answered: true } : question));
-    if (activeTurnOrder.length > 0) advanceBoard();
+    completeBoardQuestion(activeQuestion);
     setLastGuessTeamId("");
     dismissQuestion(true);
   };
@@ -979,7 +1073,7 @@ export default function GameBoardPage() {
               reason: `${activeQuestion.category} · ${activeQuestion.points} · Challenge not completed · 0 pts`,
               createdAt: new Date().toISOString(),
               questionId: activeQuestion.id,
-            }, ...previous].slice(0, 100));
+            }, ...previous]);
       }
     }
 
@@ -1005,16 +1099,9 @@ export default function GameBoardPage() {
         id: makeId("score"), teamId: team.id, teamName: team.name, delta: 0,
         reason: `${activeQuestion.category} · ${activeQuestion.points} · ${stageResult ? `Pin the Globe · ${stageResult.distanceKm === null ? "No pin" : `${stageResult.distanceKm.toFixed(1)} km away`}` : correct ? "Correct · no points remaining" : "Wrong"} · 0 pts`,
         createdAt: new Date().toISOString(), questionId: activeQuestion.id,
-      }, ...previous].slice(0, 100));
+      }, ...previous]);
     }
-    setQuestions((prev) =>
-      prev.map((q) =>
-        q.id === activeQuestion.id ? { ...q, answered: true } : q,
-      ),
-    );
-    if (activeTurnOrder.length > 0) {
-      advanceBoard();
-    }
+    completeBoardQuestion(activeQuestion);
     setLastGuessTeamId("");
     dismissQuestion(true);
   };
@@ -1074,21 +1161,15 @@ export default function GameBoardPage() {
       chosenPositions: nextChosen,
     });
 
-    if (!correct) {
-      if (rotate) {
-        advanceBoard();
-        const nextTeamId =
-          activeTurnOrder.length > 0
-            ? activeTurnOrder[(boardTurnIndex + 1) % activeTurnOrder.length]
-            : "";
-        setSelectedTeamId(nextTeamId);
-      }
+    if (!correct && rotate && nextIndex < total) {
+      setSelectedTeamId(nextRoundTeam(answeringTeamId));
     }
   };
 
   const finishJokerQuestion = () => {
     if (!activeQuestion || activeQuestion.type !== "joker") return;
-    if (!jokerProgress) return;
+    if (!jokerProgress || activeQuestion.answered || markingQuestionRef.current === activeQuestion.id) return;
+    markingQuestionRef.current = activeQuestion.id;
     const teamId = answeringTeamId;
     if (teamId) {
       applyScoreChange(
@@ -1098,14 +1179,7 @@ export default function GameBoardPage() {
         activeQuestion.id,
       );
     }
-    setQuestions((prev) =>
-      prev.map((q) =>
-        q.id === activeQuestion.id ? { ...q, answered: true } : q,
-      ),
-    );
-    if (activeTurnOrder.length > 0) {
-      advanceBoard();
-    }
+    completeBoardQuestion(activeQuestion);
     setLastGuessTeamId("");
     closeModal();
   };
@@ -1124,15 +1198,13 @@ export default function GameBoardPage() {
     } else if (action.type === "guess" || action.type === "timeout") playDownbeat();
     setTurnState(previous => ({ ...previous,
       connectionsProgress: { ...previous.connectionsProgress, [activeQuestion.id]: progress },
-      boardIndex: activeTurnOrder.length ? Math.max(0, order.indexOf(progress.teamId)) : previous.boardIndex,
     }));
     if (progress.finished) {
       if (remainingQuestionCount === 1) {
         setFinaleRevealed(false); setFinaleDrumrollStarted(false);
         setFinaleDrumrollFinished(false); setFinalePodiumRevealCount(0);
       }
-      setQuestions(previous => previous.map(question => question.id === activeQuestion.id ? { ...question, answered: true } : question));
-      if (activeTurnOrder.length) advanceBoard();
+      completeBoardQuestion(activeQuestion);
     }
   };
 
@@ -1153,12 +1225,9 @@ export default function GameBoardPage() {
     } else {
       playDownbeat();
       if (!progress.finished) {
-        const order = activeTurnOrder.length ? activeTurnOrder : teams.map(team => team.id);
-        const nextIndex = (Math.max(0, order.indexOf(currentTeamId)) + 1) % order.length;
-        progress.teamId = order[nextIndex];
+        progress.teamId = nextRoundTeam(currentTeamId);
         setSelectedTeamId(progress.teamId);
         setLastGuessTeamId("");
-        if (activeTurnOrder.length) setTurnState(previous => ({ ...previous, boardIndex: nextIndex }));
       }
     }
     setTurnState(previous => ({ ...previous, mcqProgress: { ...previous.mcqProgress, [activeQuestion.id]: progress } }));
@@ -1167,8 +1236,7 @@ export default function GameBoardPage() {
         setFinaleRevealed(false); setFinaleDrumrollStarted(false);
         setFinaleDrumrollFinished(false); setFinalePodiumRevealCount(0);
       }
-      setQuestions(previous => previous.map(question => question.id === activeQuestion.id ? { ...question, answered: true } : question));
-      if (activeTurnOrder.length) advanceBoard();
+      completeBoardQuestion(activeQuestion);
     }
   };
 
@@ -1233,12 +1301,7 @@ export default function GameBoardPage() {
           activeQuestion.id,
         );
       });
-      setQuestions((qs) =>
-        qs.map((q) => (q.id === activeQuestion.id ? { ...q, answered: true } : q)),
-      );
-      if (activeTurnOrder.length > 0) {
-        advanceBoard();
-      }
+      completeBoardQuestion(activeQuestion);
       // Keep the modal open for review.
     }
   };
@@ -1435,9 +1498,8 @@ export default function GameBoardPage() {
               : { ...saved, answerRevealed: true, outcome: "skipped", teamId: answeringTeamId } } };
           });
           if (!rollover) return;
-          advanceBoard();
           setLastGuessTeamId("");
-          setSelectedTeamId(activeTurnOrder[(boardTurnIndex + 1) % activeTurnOrder.length] ?? "");
+          setSelectedTeamId(nextRoundTeam(answeringTeamId));
         }}
         onResolve={correct => setTurnState(previous => {
           const saved = previous.imageRevealProgress?.[questionId] ?? progress;
@@ -1676,7 +1738,7 @@ export default function GameBoardPage() {
         ) : (
           <>
           <div className="board-viewport-frame">
-            <div className="board-viewport-grid" inert={!activeTurnOrder.length ? true : undefined} aria-hidden={!activeTurnOrder.length || undefined}>
+            <div className="board-viewport-grid" inert={slotSpinning || !activeTurnOrder.length || undefined} aria-hidden={!activeTurnOrder.length || undefined}>
               <BoardGrid
                 categories={categories}
                 questions={visibleQuestions}
@@ -1685,12 +1747,12 @@ export default function GameBoardPage() {
                 concealCategoryHeaders={settings.hideCategoryHeadersAtStart !== false}
                 revealedCategories={revealedCategories}
                 onRevealCategory={(category) =>
-                  setTurnState((previous) => ({
+                  setTurnState((previous) => previous.revealedCategories?.includes(category) ? previous : ({
                     ...previous,
-                    revealedCategories: Array.from(new Set([
-                      ...(previous.revealedCategories ?? []),
-                      category,
-                    ])),
+                    revealedCategories: [...(previous.revealedCategories ?? []), category],
+                    gameActions: [{
+                      ...actionStamp(), kind: "category", category, label: `Revealed category · ${category}`,
+                    }, ...(previous.gameActions ?? [])],
                   }))
                 }
                 onOpen={openQuestion}
@@ -1720,22 +1782,24 @@ export default function GameBoardPage() {
           onSet={setScore}
           history={scoreHistory}
           onUndo={undoScoreChange}
+          actions={gameActions}
+          canUndoAction={canUndoGameAction}
+          onUndoAction={undoGameAction}
           compact
           currentTeamId={currentTeam?.id}
           scoresHidden={scoresHidden}
-          onToggleScores={() => setTurnState((previous) => previous.scoresHidden
-            ? { ...previous, scoresHidden: false, hiddenScoreOrder: [] }
-            : {
-                ...previous,
-                scoresHidden: true,
-                hiddenScoreOrder: (() => {
-                  const rankedIds = sortedTeams.map((team) => team.id);
-                  const randomized = shuffle(teams.map((team) => team.id));
-                  return randomized.length > 1 && randomized.every((id, index) => id === rankedIds[index])
-                    ? [...randomized.slice(1), randomized[0]]
-                    : randomized;
-                })(),
-              })}
+          onToggleScores={() => setTurnState(previous => ({
+            ...previous,
+            scoresHidden: !previous.scoresHidden,
+            hiddenScoreOrder: previous.scoresHidden ? [] : redrawTurnOrder(
+              teams.map(team => team.id), sortedTeams.map(team => team.id),
+            ),
+            gameActions: [{
+              ...actionStamp(), kind: "visibility",
+              label: previous.scoresHidden ? "Revealed scores" : "Hid scores",
+              scoresHidden: previous.scoresHidden ?? false, hiddenScoreOrder: previous.hiddenScoreOrder ?? [],
+            }, ...(previous.gameActions ?? [])],
+          }))}
         />
       </div>
       </div>
@@ -1905,12 +1969,13 @@ export default function GameBoardPage() {
             }));
           }}
           onDismiss={() => {
-            setTurnState((previous) => ({
+            setTurnState((previous) => previous.dismissedHostMessageIds?.includes(activeHostMessage.id) ? previous : ({
               ...previous,
-              dismissedHostMessageIds: Array.from(new Set([
-                ...(previous.dismissedHostMessageIds ?? []),
-                activeHostMessage.id,
-              ])),
+              dismissedHostMessageIds: [...(previous.dismissedHostMessageIds ?? []), activeHostMessage.id],
+              gameActions: [{
+                ...actionStamp(), kind: "host-message", messageId: activeHostMessage.id,
+                label: `Dismissed host message · after ${activeHostMessage.afterQuestionCount} questions`,
+              }, ...(previous.gameActions ?? [])],
             }));
           }}
         />
