@@ -22,4 +22,15 @@ KimQuizak is a host-led quiz board built with Next.js App Router and TypeScript.
 - Run `npm test` for automated regressions and `npm run lint` for lint. See [browser checks](docs/regression-review.md) for Playwright setup. The standalone `tests/game-actions-browser.cjs`, `tests/board-reveal-browser.cjs`, and `tests/connections-browser.cjs` cover their respective flows against a running server via `QUIZ_TEST_URL`.
 - Use the fictional `default_questions.json` for test data. Keep credentials and real quiz exports outside commits and deployment uploads. Run `npm run audit:privacy` when reviewing changes for release.
 
+## Definition of done
+
+The product owner tries new features in the browser and accepts them, iterating until satisfied. Agent developers own the automated side:
+
+1. Add tests for the new behavior, and keep regression tests passing (`npm test`, `npm run lint`). Skip tests that add run time without covering a real risk.
+2. A change to how quizzes, backups, or progress are stored must include a check that existing saved data still loads.
+3. Update the README or `docs/` in the same change as the behavior.
+4. Hand off with what was verified automatically and what the product owner should check by hand (Edge, TV/projector, audio).
+
+Work happens on `main`. Every push deploys to production through Vercel, except pushes that only change Markdown files, so push related commits together.
+
 For unfinished work, leave the branch or commit, the decisions behind the change, checks run, and the next step in the handoff.
