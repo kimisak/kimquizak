@@ -207,6 +207,8 @@ Restart local development after changing `.env`. Redeploy after changing Vercel 
 5. Ensure the final domain is allowed on the production Maps key and configured as your Supabase Site URL.
 6. Treat Preview separately: previews are production builds too. Leave Maps unconfigured there, or use a separate restricted key and appropriate Supabase configuration. A production-only variable is not automatically available in Preview.
 
+[`vercel.json`](vercel.json) skips the build when every change since the last successful deployment is a Markdown file, so documentation-only pushes do not redeploy. Any other change, or a missing previous deployment, builds as usual.
+
 Vercel deploys committed source from the selected Git revision. Unpushed local changes are not included when redeploying an existing Git deployment. Database migrations run separately through the CLI; Vercel builds do not apply them automatically.
 
 See [Vercel environment variables](https://vercel.com/docs/environment-variables) and [Node.js versions](https://vercel.com/docs/functions/runtimes/node-js/node-js-versions).
