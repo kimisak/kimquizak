@@ -47,9 +47,15 @@ Open http://localhost:3000. A fresh browser starts without questions. Create you
 
 - **Home → Team palette**: choose themes for parties, birthdays, Halloween, Christmas, Easter, and more. Enable **Brand the site** to apply the selected theme’s colors and decorations across the site; leave it off to use the default site appearance. Theme choices are included in backups.
 - **Teams**: set team names, colors/emojis, and players; shuffle players and reset the turn order. Shuffling pools all players and redistributes them so team sizes differ by at most one, with optional M/F balancing. The optional host profile adds the host to the podium without making them a team.
-- **Questions**: create categories and questions, choose question types, and reorder the board. Categories can have different numbers of questions. Configure whether category names start concealed.
-- **Play**: draw the team order, open questions, reveal answers, and award points. A rollover changes who answers inside the question. The next board pick goes to the team after the original picker. Open **History** below the podium to review scores and game actions. Undo a score independently, or undo completed questions and turn draws from newest to oldest.
+- **Questions**: create categories and questions, choose question types, and reorder the board. The editor remembers the selected category and lets you collapse **Build the board** and **Board config**. The **Quiz overview** mirrors the board and shows question types, settings, reveal badges, and used and unused types.
+- **Play**: draw the team order, open questions, reveal answers, and award points. The **LIVE** toggle by board progress disables the Questions link in the header during play. A rollover changes who answers inside the question. The next board pick goes to the team after the original picker. Redraw avoids repeating the displayed queue when at least two teams are present.
 - **Host**: sign in to explicitly save or restore a private cloud snapshot, if you have configured your own host account and archive.
+
+In **Questions → Board config**, choose whether category names start concealed. Reveal them individually on the board. A category finale can wait until the other questions in its category have been played. A board finale waits for other playable questions, including category finales. Reveal rules appear on the question accordion and in the quiz overview.
+
+Use **Host messages** in **Board config** to show reminders after a set number of played questions. Messages can appear directly or use a spin-wheel reveal for random selections such as `{random.team}` and `{random.player}`.
+
+Open **History** below the podium while scores are visible to review score changes and game actions. Undo a score independently, or undo completed questions and turn draws from newest to oldest. The podium holds its positions during rapid score corrections.
 
 On the podium, drag a player into the Host Booth to join the host. Drag them out to
 send them home; teammates make space as they leave and return. These interactions
@@ -87,7 +93,7 @@ check the answers that earned points and review the total before choosing
 | **Trivia** | A sequence of questions for all teams or one selected team, followed by host review. Each participating team can earn up to the full tile value, based on its number of correct answers. |
 | **Challenge** | A host-authored task with an optional image and countdown or count-up timer. Set **Answers that earn points** to split the award across correct answers using the same scoring control as Standard. With one answer, the host marks the challenge completed or not completed. The timer does not award points automatically. |
 | **Joker high/low** | Guess higher or lower on configurable number columns. Correct and wrong guesses move the reward up or down a six-level ladder; finding the hidden Joker jumps to the top level. |
-| **Connections** | Find related groups on a 3×3, 3×4, or 4×4 board. The host chooses how many groups finish the round. Points are split across that target. A **One away!** guess keeps the same team. Other wrong guesses can pass play to the next team. [Rules and setup](docs/connections.md). |
+| **Connections** | Find related groups on a 3×3, 3×4, or 4×4 board. The host chooses how many groups finish the round and how long each guess takes. A **One away!** guess uses a mistake and keeps the same team. Other wrong guesses can pass play to the next team. Configured wrong combinations can trigger a **Baited** announcement. [Rules and setup](docs/connections.md). |
 
 In **Timeline** and **Sort**, missed cards go to the back of the deck when team rotation is on. With rotation off, the missed card is discarded, its share goes unawarded, and the same team continues.
 
@@ -264,7 +270,7 @@ Quiz edits stay in this browser unless you export a file or deliberately save a 
 | Data | Default storage |
 | --- | --- |
 | Questions and their uploaded images | IndexedDB, in the browser |
-| Teams, host profile, scores, settings, turn order, and supported round progress | localStorage, in the browser |
+| Teams, host profile, scores, game history, settings, turn order, and supported round progress | localStorage, in the browser |
 | Downloaded backups | JSON files saved to your device, including images |
 | Explicitly saved private snapshots | Supabase, accessible through the configured host account |
 
@@ -274,9 +280,9 @@ Cloud snapshots are separate copies, not automatic synchronization. **Host → S
 
 Signing out does not erase browser-local quiz data. On a shared device, use **Clear everything** in the local archive when finished. Clearing browser storage also removes local quizzes, so export a backup if you need to keep them.
 
-**Add example data** replaces the current browser quiz with [`default_questions.json`](default_questions.json). Its players and relationships are fictional. It includes examples of ten question types; Connections is supported by the app but is not included in this fixture. The zoom-reveal image is a CC0 photograph; its [source and license](docs/demo-image-source.md) are recorded separately.
+**Add example data** replaces the current browser quiz with [`default_questions.json`](default_questions.json). Its players and relationships are fictional. It includes examples of ten question types. You can add Sort and Connections rounds in Questions. The [source and license](docs/demo-image-source.md) for the CC0 zoom-reveal photograph are recorded separately.
 
-Keep personal exports out of Git. The ignored `private/` directory and `kimquizak-backup-*.json` filenames help prevent accidental commits; they do not encrypt or password-protect files.
+Keep personal exports out of Git. The `private/` and `production-data-eval/` directories are excluded from Git and Vercel uploads. Git also ignores `kimquizak-backup-*.json` filenames.
 
 ## Scripts
 
