@@ -12,6 +12,27 @@
 
 The remaining items below are future work; local audio/video and backend evaluation have not been implemented.
 
+## Board-wide rollover from a point threshold — requested 2026-12-09
+
+Feedback from guests at Julebord 2026: rollover is configured per question, so teams picked the 300, 400 and 500 questions first. A wrong answer cost them nothing relative to the other teams and removed those points from the game, which favoured the leading team. Passing wrong answers to the next team puts a price on a wrong guess, so teams pick by confidence instead of by value.
+
+Requested behavior:
+
+- **Global rule in Board config:** "Wrong answers pass to the next team from [300] points and up". The threshold follows the board's point values instead of a fixed number.
+- **Per-question override:** each question can turn rollover on or off regardless of the global rule.
+- **Quiz overview:** show the global rule and every override. The overview sits below the question config and before the data export options.
+- **Board line:** draw a visible border on the Play board where rollover questions begin, so teams know that questions below it are likely to pass to the next team on a wrong answer.
+- **Framing:** present it as "likely to roll over", not a guarantee, because some questions are exceptions. For example, a Geoguesser map guess is scored by distance, where passing to the next team does not make sense.
+
+Current state: rollover exists per question only for MCQ, Connections, Timeline, Sort, Joker, and Image reveal. Standard, Audio, Challenge, Trivia, and Text grid have no pass-on option (Text grid's Beat for Beat has its own turn passing).
+
+To decide before implementation:
+
+- Which question types follow the global rule, and which are always exceptions (Geoguesser, all-teams Trivia)?
+- Does a rollover pay full value, or less to offset the next team having heard the wrong answer? Suggested: start with full value.
+- Does play pass once to the next team, or continue around all teams until someone answers correctly? Suggested: once.
+- Does the board line work when categories have different numbers of questions or different point values?
+
 ## New game rounds — requested 2026-10-11
 
 Direction: grow KimQuizak into a quiz and games platform, with team games that fit the existing board and host-led play.
