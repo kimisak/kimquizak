@@ -16,6 +16,23 @@ KimQuizak is a host-led quiz board built with Next.js App Router and TypeScript.
 - `src/app/game/page.tsx` coordinates play, board turns, scoring, and undo. Game UI and question modals live in `src/components/game/`. Shared rules and persistence live in `src/lib/` and `src/hooks/`.
 - Questions and uploaded images use IndexedDB. Teams, settings, scores, and turn state use localStorage. The signed-in Host page saves explicit private snapshots through `src/app/api/quizzes/` and Supabase. Public quiz routes work without Supabase.
 
+## Names in code and in the UI
+
+| Code | UI | Why |
+| --- | --- | --- |
+| `lyrics` (`LyricsModal`) | Text grid | Started as a song-lyrics round, then generalized to any words or segments. |
+| `booby` (`BoobyModal`) | Challenge | Started as a booby-trap challenge, then reframed as a general challenge type. |
+| `owner` (env vars, database, functions) | Host | Renamed in the UI only; identifiers kept for compatibility. |
+
+Use the UI name in docs and user-facing text. Do not rename stored identifiers without a migration for existing quizzes and backups.
+
+## Conventions
+
+- **Keep the large pages from growing.** `src/app/config/questions/page.tsx` and `src/app/game/page.tsx` should coordinate, not hold feature logic. Put new rules in `src/lib/`, new UI in `src/components/`, and import them.
+- **Model a shared concept once.** Before adding a setting for one question type, check whether other types already have it. Rollover is the known counterexample: six per-type fields (`mcqRotateOnMiss`, `sortRotateOnMiss`, …) with inconsistent types. Extend a shared setting instead of adding a seventh.
+- **Keep question-type data apart.** Name type-specific fields with the type prefix (`connections…`, `imageReveal…`) and never reuse another type's fields.
+- **One purpose per commit.** Put unrelated changes, such as ignore rules or docs for another feature, in their own commits.
+
 ## Local checks
 
 - Use the Node version in `.nvmrc`. Install with `npm ci` and run `npm run dev`, or `npm run dev:webpack` for the Webpack fallback.
